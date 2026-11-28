@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Expense, ExpenseCategory } from "../../types";
+import type { Expense } from "../../types";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { Avatar } from "../../ui/Avatar";
 import { CountPill } from "../../ui/CountPill";
@@ -7,16 +7,7 @@ import { Button } from "../../ui/Button";
 import { Badge } from "../../ui/Badge";
 import { formatCurrency, formatDate } from "../../utils/formatters";
 import { cx } from "../../utils/helpers";
-
-const CATEGORY_EMOJIS: Record<ExpenseCategory, string> = {
-  food: "🍽️",
-  transport: "🚗",
-  lodging: "🏨",
-  entertainment: "🎬",
-  shopping: "🛍️",
-  utilities: "💡",
-  other: "📦",
-};
+import { CATEGORIES } from "../../utils/categories";
 
 interface ExpenseRowProps {
   expense: Expense;
@@ -44,7 +35,7 @@ export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
         {/* Left: Category, title and metadata */}
         <div className="flex items-center gap-2.5 xs:gap-3 min-w-0">
           <div className="size-8 xs:size-9 sm:size-10 rounded-xl bg-slate-200/80 dark:bg-slate-800 grid place-items-center shrink-0">
-            <span>{CATEGORY_EMOJIS[expense.category]}</span>
+            <span>{CATEGORIES[expense.category].icon}</span>
           </div>
           <div className="min-w-0 space-y-1">
             <p className="text-sm truncate dark:text-slate-100 font-medium">
