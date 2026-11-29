@@ -106,9 +106,17 @@ export function Dropdown<T extends string = string>({
 
   const selectedIndex = options.findIndex((opt) => opt.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+  const clampedActiveIndex =
+    options.length === 0 ? -1 : Math.min(activeIndex, options.length - 1);
 
   useEffect(() => {
     if (!isOpen) return;
+
+    if (disabled) {
+      returnFocusOnCloseRef.current = false;
+      menuRef.current?.hidePopover();
+      return;
+    }
 
     const handleViewportChange = () =>
       positionDropdownMenu(triggerRef.current, menuRef.current, menuMinWidth);
@@ -125,13 +133,12 @@ export function Dropdown<T extends string = string>({
       vv?.removeEventListener("resize", handleViewportChange);
       vv?.removeEventListener("scroll", handleViewportChange);
     };
-  }, [isOpen, menuMinWidth]);
+  }, [isOpen, disabled, menuMinWidth]);
 
   const scrollOptionIntoView = (index: number) => {
-    const optionEl = menuRef.current?.children.item(index);
-    if (optionEl instanceof HTMLElement) {
-      optionEl.scrollIntoView({ block: "nearest" });
-    }
+    document
+      .getElementById(`${listboxId}-opt-${index}`)
+      ?.scrollIntoView({ block: "nearest" });
   };
 
   const openMenu = (initialIndex?: number) => {
@@ -150,6 +157,7 @@ export function Dropdown<T extends string = string>({
   };
 
   const selectOption = (optionValue: T) => {
+    if (disabled) return;
     onChange(optionValue);
     closeMenu(true);
   };
@@ -158,16 +166,17 @@ export function Dropdown<T extends string = string>({
     const nextOpen = e.newState === "open";
     setIsOpen(nextOpen);
 
-    if (!nextOpen) {
-      const active = document.activeElement;
-      if (
-        menuRef.current?.contains(active) ||
-        active === document.body ||
-        active === null
-      ) {
-        hadFocusOnCloseRef.current = true;
-      }
+    if (nextOpen) {
+      returnFocusOnCloseRef.current = false;
+      hadFocusOnCloseRef.current = false;
+      return;
     }
+
+    const active = document.activeElement;
+    hadFocusOnCloseRef.current =
+      Boolean(menuRef.current?.contains(active)) ||
+      active === document.body ||
+      active === null;
   };
 
   const handleToggle = (e: ToggleEvent<HTMLUListElement>) => {
@@ -188,12 +197,13 @@ export function Dropdown<T extends string = string>({
 
     const active = document.activeElement;
     if (
-      shouldRestore ||
-      (hadFocus &&
-        (active === document.body ||
-          active === null ||
-          active.tagName === "DIALOG" ||
-          menuRef.current?.contains(active)))
+      !disabled &&
+      (shouldRestore ||
+        (hadFocus &&
+          (active === document.body ||
+            active === null ||
+            active.tagName === "DIALOG" ||
+            menuRef.current?.contains(active))))
     ) {
       triggerRef.current?.focus({ preventScroll: true });
     }
@@ -239,19 +249,20 @@ export function Dropdown<T extends string = string>({
   };
 
   const handleListboxKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (options.length === 0) return;
+    if (disabled || options.length === 0) return;
 
     switch (e.key) {
       case "ArrowDown": {
         e.preventDefault();
-        const nextIndex = (activeIndex + 1) % options.length;
+        const nextIndex = (clampedActiveIndex + 1) % options.length;
         setActiveIndex(nextIndex);
         scrollOptionIntoView(nextIndex);
         break;
       }
       case "ArrowUp": {
         e.preventDefault();
-        const nextIndex = (activeIndex - 1 + options.length) % options.length;
+        const nextIndex =
+          (clampedActiveIndex - 1 + options.length) % options.length;
         setActiveIndex(nextIndex);
         scrollOptionIntoView(nextIndex);
         break;
@@ -272,7 +283,7 @@ export function Dropdown<T extends string = string>({
       case "Enter":
       case " ": {
         e.preventDefault();
-        const option = options[activeIndex];
+        const option = options[clampedActiveIndex];
         if (option) selectOption(option.value);
         break;
       }
@@ -290,8 +301,8 @@ export function Dropdown<T extends string = string>({
   };
 
   const activeOptionId =
-    isOpen && options[activeIndex]
-      ? `${listboxId}-opt-${activeIndex}`
+    isOpen && options[clampedActiveIndex]
+      ? `${listboxId}-opt-${clampedActiveIndex}`
       : undefined;
 
   return (
@@ -393,7 +404,7 @@ export function Dropdown<T extends string = string>({
       >
         {options.map((option, index) => {
           const isSelected = option.value === value;
-          const isActive = index === activeIndex;
+          const isActive = index === clampedActiveIndex;
 
           return (
             <li
