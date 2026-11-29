@@ -31,6 +31,7 @@ export function Dialog({
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pressedDialogRef = useRef(false);
+  const hadOpenPopoverRef = useRef(false);
   const titleId = useId();
   const descId = useId();
 
@@ -56,14 +57,25 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
+      onPointerDownCapture={() => {
+        hadOpenPopoverRef.current = Boolean(
+          dialogRef.current?.querySelector(":popover-open"),
+        );
+      }}
       onPointerDown={(e) => {
-        pressedDialogRef.current = e.target === dialogRef.current;
+        pressedDialogRef.current =
+          !hadOpenPopoverRef.current && e.target === dialogRef.current;
       }}
       onClick={(e) => {
-        if (pressedDialogRef.current && e.target === dialogRef.current) {
+        if (
+          !hadOpenPopoverRef.current &&
+          pressedDialogRef.current &&
+          e.target === dialogRef.current
+        ) {
           onClose();
         }
         pressedDialogRef.current = false;
+        hadOpenPopoverRef.current = false;
       }}
       className="fixed inset-0 m-0 p-0 w-full h-full max-w-none max-h-none border-0 bg-transparent open:flex items-end justify-center md:items-center md:p-4 backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs motion-safe:backdrop:transition-opacity backdrop:duration-150 open:backdrop:opacity-100 starting:open:backdrop:opacity-0"
     >
