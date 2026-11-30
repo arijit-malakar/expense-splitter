@@ -1,7 +1,15 @@
-import type { DebtTransaction, Group, NetBalances } from "../types";
+import type {
+  DebtTransaction,
+  Group,
+  Member,
+  NetBalances,
+  SplitShare,
+  SplitType,
+} from "../types";
 
 const toCents = (amount: number) => Math.round(amount * 100);
 const fromCents = (cents: number) => cents / 100;
+const toBasisPoints = (percentage: number) => Math.round(percentage * 100);
 
 export const getGroupNetBalances = (group: Group) => {
   const balancesInCents: NetBalances = {};
@@ -153,4 +161,124 @@ export const simplifyDebts = (group: Group): DebtTransaction[] => {
   }
 
   return transactions;
+};
+
+interface SplitCalculationInput {
+  amount: number;
+  splitType: SplitType;
+  members: readonly Member[];
+  includedMemberIds?: readonly string[];
+  exactAmounts?: Record<string, number>;
+  shareUnits?: Record<string, number>;
+  percentages?: Record<string, number>;
+}
+
+interface WeightedAllocationItem {
+  memberId: string;
+  weight: number;
+  shareUnits?: number;
+}
+
+const allocateWeightedCents = (
+  totalCents: number,
+  items: readonly WeightedAllocationItem[],
+): SplitShare[] => {
+  const active = items.filter(
+    (item) => Number.isFinite(item.weight) && item.weight > 0,
+  );
+  const totalWeight = active.reduce((sum, item) => sum + item.weight, 0);
+
+  if (totalWeight <= 0) return [];
+
+  const allocations = active.map((item, index) => {
+    const numerator = totalCents * item.weight;
+    return {
+      index,
+      memberId: item.memberId,
+      shareUnits: item.shareUnits,
+      owedCents: Math.floor(numerator / totalWeight),
+      frac: numerator % totalWeight,
+    };
+  });
+
+  const allocated = allocations.reduce((sum, item) => sum + item.owedCents, 0);
+  const remainder = totalCents - allocated;
+
+  const rankedByRemainder = [...allocations].sort(
+    (a, b) => b.frac - a.frac || a.index - b.index,
+  );
+  for (let i = 0; i < remainder; i++) {
+    rankedByRemainder[i].owedCents += 1;
+  }
+
+  return allocations.flatMap((item) =>
+    item.owedCents > 0
+      ? [
+          {
+            memberId: item.memberId,
+            owedAmount: fromCents(item.owedCents),
+            ...(item.shareUnits !== undefined
+              ? { shareUnits: item.shareUnits }
+              : {}),
+          },
+        ]
+      : [],
+  );
+};
+
+export const calculateSplits = ({
+  amount,
+  splitType,
+  members,
+  includedMemberIds,
+  exactAmounts,
+  shareUnits,
+  percentages,
+}: SplitCalculationInput): SplitShare[] => {
+  const totalCents = toCents(amount);
+  if (!Number.isFinite(totalCents) || totalCents <= 0 || members.length === 0)
+    return [];
+
+  if (splitType === "equal") {
+    const participants = includedMemberIds
+      ? members.filter((m) => includedMemberIds.includes(m.id))
+      : members;
+
+    return allocateWeightedCents(
+      totalCents,
+      participants.map((member) => ({ memberId: member.id, weight: 1 })),
+    );
+  }
+
+  if (splitType === "exact") {
+    return members.flatMap((member) => {
+      const owedCents = toCents(exactAmounts?.[member.id] ?? 0);
+      return Number.isFinite(owedCents) && owedCents > 0
+        ? [{ memberId: member.id, owedAmount: fromCents(owedCents) }]
+        : [];
+    });
+  }
+
+  if (splitType === "shares") {
+    return allocateWeightedCents(
+      totalCents,
+      members.map((member) => {
+        const units = shareUnits?.[member.id] ?? 0;
+        return {
+          memberId: member.id,
+          weight: units,
+          shareUnits: units,
+        };
+      }),
+    );
+  }
+
+  // splitType === "percentages"
+  return allocateWeightedCents(
+    totalCents,
+    members.map((member) => ({
+      memberId: member.id,
+      weight: toBasisPoints(percentages?.[member.id] ?? 0),
+    })),
+  );
 };
