@@ -27,3 +27,34 @@ export const formatDate = (isoDate: string): string => {
     year: "numeric",
   });
 };
+
+const toLocalDateInputValue = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export const getInitialDateValue = (isoDate?: string): string => {
+  if (!isoDate) return toLocalDateInputValue(new Date());
+  const parsed = new Date(isoDate);
+  return Number.isNaN(parsed.getTime())
+    ? toLocalDateInputValue(new Date())
+    : toLocalDateInputValue(parsed);
+};
+
+export const localDateInputToIso = (dateStr: string, referenceIso?: string) => {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const refDate = referenceIso ? new Date(referenceIso) : new Date();
+  const timeSource = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+
+  return new Date(
+    year,
+    month - 1,
+    day,
+    timeSource.getHours(),
+    timeSource.getMinutes(),
+    timeSource.getSeconds(),
+    timeSource.getMilliseconds(),
+  ).toISOString();
+};

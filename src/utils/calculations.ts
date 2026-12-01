@@ -6,10 +6,7 @@ import type {
   SplitShare,
   SplitType,
 } from "../types";
-
-const toCents = (amount: number) => Math.round(amount * 100);
-const fromCents = (cents: number) => cents / 100;
-const toBasisPoints = (percentage: number) => Math.round(percentage * 100);
+import { fromCents, toBasisPoints, toCents } from "./helpers";
 
 export const getGroupNetBalances = (group: Group) => {
   const balancesInCents: NetBalances = {};

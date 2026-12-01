@@ -1,3 +1,31 @@
 export const cx = (
   ...classes: Array<string | false | null | undefined>
 ): string => classes.filter(Boolean).join(" ");
+
+export const toCents = (amount: number): number => Math.round(amount * 100);
+export const fromCents = (cents: number): number => cents / 100;
+export const toBasisPoints = (percentage: number): number =>
+  Math.round(percentage * 100);
+export const fromBasisPoints = (bps: number): number => bps / 100;
+
+export const sanitizeDecimalInput = (raw: string): string => {
+  const normalized = raw.replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const dotIndex = normalized.indexOf(".");
+  if (dotIndex === -1) return normalized;
+
+  const integerPart = normalized.slice(0, dotIndex);
+  const decimalPart = normalized
+    .slice(dotIndex + 1)
+    .replace(/\./g, "")
+    .slice(0, 2);
+  return `${integerPart}.${decimalPart}`;
+};
+
+export const parseDecimalDraft = (draft: string): number => {
+  if (!draft || draft === ".") return 0;
+  const parsed = Number.parseFloat(draft);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+export const parseCurrencyCents = (draft: string): number =>
+  Math.round(parseDecimalDraft(draft) * 100);
