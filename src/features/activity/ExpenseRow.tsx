@@ -18,6 +18,7 @@ interface ExpenseRowProps {
 export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const openConfirm = useLedgerStore((state) => state.openConfirm);
+  const openModal = useLedgerStore((state) => state.openModal);
   const deleteExpense = useLedgerStore((state) => state.deleteExpense);
 
   const payerName = membersMap[expense.paidBy];
@@ -137,7 +138,13 @@ export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
           </ul>
 
           <div className="flex items-center justify-end gap-2">
-            <Button variant="secondary" size="xs">
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={() =>
+                openModal({ type: "add-expense", expenseId: expense.id })
+              }
+            >
               Edit
             </Button>
             <Button

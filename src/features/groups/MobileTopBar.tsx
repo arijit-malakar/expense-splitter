@@ -62,6 +62,7 @@ export function MobileTopBar() {
         size="icon-sm"
         shape="pill"
         aria-label="Add expense"
+        onClick={() => openModal({ type: "add-expense" })}
       >
         <svg
           className="size-4.5"

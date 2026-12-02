@@ -28,4 +28,4 @@ export const parseDecimalDraft = (draft: string): number => {
 };
 
 export const parseCurrencyCents = (draft: string): number =>
-  Math.round(parseDecimalDraft(draft) * 100);
+  toCents(parseDecimalDraft(draft));

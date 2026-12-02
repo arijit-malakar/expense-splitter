@@ -283,8 +283,8 @@ export const inferExpenseCategory = (description: string): ExpenseCategory => {
 
   if (topScore === 0) return "other";
 
-  const isAmbigious = CATEGORY_LIST.some(
+  const isAmbiguous = CATEGORY_LIST.some(
     ({ id }) => id !== winner && scores[id] === topScore,
   );
-  return isAmbigious ? "other" : winner;
+  return isAmbiguous ? "other" : winner;
 };

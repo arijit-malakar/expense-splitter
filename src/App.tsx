@@ -7,6 +7,7 @@ import { ActivityFeed } from "./features/activity/ActivityFeed";
 import { BalancesPanel } from "./features/balances/BalancesPanel";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { MobileGroupSwitcher } from "./features/groups/MobileGroupSwitcher";
+import { AddExpenseModal } from "./features/expenses/AddExpenseModal";
 
 export default function App() {
   const hasGroups = useLedgerStore((state) => state.groups.length > 0);
@@ -28,6 +29,7 @@ export default function App() {
       </AppShell>
 
       <MobileGroupSwitcher />
+      <AddExpenseModal />
 
       <ConfirmDialog
         isOpen={confirmDialog !== null}

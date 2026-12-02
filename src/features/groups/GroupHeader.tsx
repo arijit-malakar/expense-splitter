@@ -1,10 +1,11 @@
-import { useActiveGroupMeta } from "../../store/selectors";
+import { useActiveGroupMeta, useModalActions } from "../../store/selectors";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { formatCurrency } from "../../utils/formatters";
 
 export function GroupHeader() {
   const activeGroupMeta = useActiveGroupMeta();
+  const { openModal } = useModalActions();
 
   if (!activeGroupMeta) return null;
 
@@ -40,7 +41,11 @@ export function GroupHeader() {
               </svg>
               Settle up
             </Button>
-            <Button variant="primary" size="sm">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => openModal({ type: "add-expense" })}
+            >
               <svg
                 className="size-4.5"
                 fill="none"
