@@ -58,3 +58,8 @@ export const localDateInputToIso = (dateStr: string, referenceIso?: string) => {
     timeSource.getMilliseconds(),
   ).toISOString();
 };
+
+export const formatEditableDecimal = (value: number): string => {
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+};

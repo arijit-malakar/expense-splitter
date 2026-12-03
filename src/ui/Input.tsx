@@ -8,7 +8,7 @@ import { cx } from "../utils/helpers";
 
 const SIZES = {
   sm: {
-    box: "min-h-8.5 text-xs",
+    box: "min-h-8.5 text-base md:text-xs",
     padY: "py-1.5",
     padLeft: "pl-2.5",
     padLeftWithLeading: "pl-2",
@@ -16,7 +16,7 @@ const SIZES = {
     padRightWithTrailing: "pr-1.5",
   },
   md: {
-    box: "min-h-10 text-sm",
+    box: "min-h-10 text-base md:text-sm",
     padY: "py-2",
     padLeft: "pl-3",
     padLeftWithLeading: "pl-2.5",
@@ -84,7 +84,7 @@ export function Input({
 
       <div
         className={cx(
-          "flex items-stretch border bg-white text-slate-900 transition-colors dark:bg-slate-950/60 dark:text-slate-100",
+          "flex items-stretch border bg-white text-slate-900 rounded-lg transition-colors dark:bg-slate-950/60 dark:text-slate-100",
           sizeTokens.box,
           error
             ? "border-rose-500 focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-500/20 dark:border-rose-500/80"
