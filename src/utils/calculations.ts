@@ -92,7 +92,11 @@ export const getUserBalanceSummary = (
 };
 
 export const simplifyDebts = (group: Group): DebtTransaction[] => {
-  if (!group.members.length || !group.expenses.length) return [];
+  if (
+    group.members.length < 2 ||
+    (!group.expenses.length && !group.settlements.length)
+  )
+    return [];
 
   const netBalances = getGroupNetBalances(group);
 
@@ -278,4 +282,10 @@ export const calculateSplits = ({
       weight: toBasisPoints(percentages?.[member.id] ?? 0),
     })),
   );
+};
+
+export const hasOutstandingBalances = (group: Group): boolean => {
+  if (group.members.length < 2) return false;
+  const balances = getGroupNetBalances(group);
+  return Object.values(balances).some((balance) => toCents(balance) !== 0);
 };

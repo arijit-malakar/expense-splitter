@@ -1,5 +1,6 @@
 import { useShallow } from "zustand/shallow";
 import { useLedgerStore } from "./useLedgerStore";
+import { hasOutstandingBalances } from "../utils/calculations";
 
 export const useActiveGroup = () =>
   useLedgerStore((state) =>
@@ -21,6 +22,7 @@ export const useActiveGroupMeta = () =>
         totalSpent,
         expenseCount: group.expenses.length,
         members: group.members,
+        canSettle: hasOutstandingBalances(group),
       };
     }),
   );
