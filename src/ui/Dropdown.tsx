@@ -306,7 +306,7 @@ export function Dropdown<T extends string = string>({
       : undefined;
 
   return (
-    <div className={cx((label || error) && "space-y-1.5", className)}>
+    <div className={cx((label || error) && "flex flex-col gap-1.5", className)}>
       {label && (
         <label
           htmlFor={triggerId}
