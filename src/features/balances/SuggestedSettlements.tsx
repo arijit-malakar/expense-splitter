@@ -1,4 +1,4 @@
-import { useActiveGroup } from "../../store/selectors";
+import { useActiveGroup, useModalActions } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
@@ -8,6 +8,7 @@ import { formatCurrency } from "../../utils/formatters";
 export function SuggestedSettlements() {
   const activeGroup = useActiveGroup();
   const currentUserId = useLedgerStore((state) => state.currentUserId);
+  const { openModal } = useModalActions();
 
   if (!activeGroup) return null;
 
@@ -84,6 +85,16 @@ export function SuggestedSettlements() {
                         variant="secondary"
                         size="xs"
                         aria-label={`Record payment ${isOwed ? "from" : "to"} ${otherPartyName}`}
+                        onClick={() =>
+                          openModal({
+                            type: "settle-up",
+                            prefill: {
+                              payerId: tx.payerId,
+                              receiverId: tx.receiverId,
+                              amount: tx.amount,
+                            },
+                          })
+                        }
                       >
                         <svg
                           className="size-4.5"
@@ -142,6 +153,16 @@ export function SuggestedSettlements() {
                       variant="outline"
                       size="xs"
                       aria-label={`Settle debt from ${tx.payerName} to ${tx.receiverName}`}
+                      onClick={() =>
+                        openModal({
+                          type: "settle-up",
+                          prefill: {
+                            payerId: tx.payerId,
+                            receiverId: tx.receiverId,
+                            amount: tx.amount,
+                          },
+                        })
+                      }
                     >
                       Settle
                     </Button>

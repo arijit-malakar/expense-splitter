@@ -1,7 +1,10 @@
-import { useActiveGroup } from "../../store/selectors";
+import { useActiveGroup, useModalActions } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { Button } from "../../ui/Button";
-import { getUserBalanceSummary } from "../../utils/calculations";
+import {
+  getUserBalanceSummary,
+  hasOutstandingBalances,
+} from "../../utils/calculations";
 import { cx } from "../../utils/helpers";
 import {
   getBalanceBadgeClass,
@@ -35,7 +38,7 @@ const TONE_CONFIG: Record<
     borderClass: "border-rose-600/20 dark:border-rose-500/25",
   },
   neutral: {
-    title: "Settled up",
+    title: "You are settled up",
     caption: "no balance outstanding in this group",
     icon: "✓",
     borderClass: "border-slate-200 dark:border-slate-800/80",
@@ -45,9 +48,11 @@ const TONE_CONFIG: Record<
 export function BalanceSummaryCard() {
   const activeGroup = useActiveGroup();
   const currentUserId = useLedgerStore((state) => state.currentUserId);
+  const { openModal } = useModalActions();
 
   if (!activeGroup) return null;
 
+  const canSettle = hasOutstandingBalances(activeGroup);
   const { netBalance, totalPaid, totalShare } = getUserBalanceSummary(
     activeGroup,
     currentUserId,
@@ -111,7 +116,13 @@ export function BalanceSummaryCard() {
 
       {/* Settle up + Filter CTAs (< md) */}
       <div className="flex items-center sm:justify-between md:hidden gap-2.5 w-full">
-        <Button variant="primary" size="lg" className="flex-1 sm:flex-initial">
+        <Button
+          variant="primary"
+          size="lg"
+          className="flex-1 sm:flex-initial"
+          disabled={!canSettle}
+          onClick={() => openModal({ type: "settle-up" })}
+        >
           <svg
             className="size-5"
             viewBox="0 0 24 24"

@@ -24,7 +24,12 @@ export function GroupHeader() {
         {/* CTA */}
         <div className="flex shrink-0 items-start gap-1.5">
           <div className="hidden md:flex gap-1.5 h-8.5">
-            <Button variant="secondary" size="sm">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!activeGroupMeta.canSettle}
+              onClick={() => openModal({ type: "settle-up" })}
+            >
               <svg
                 className="size-4.5"
                 viewBox="0 0 24 24"

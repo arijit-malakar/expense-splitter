@@ -20,6 +20,7 @@ export function SettlementRow({
   const [isExpanded, setIsExpanded] = useState(false);
   const openConfirm = useLedgerStore((state) => state.openConfirm);
   const deleteSettlement = useLedgerStore((state) => state.deleteSettlement);
+  const openModal = useLedgerStore((state) => state.openModal);
 
   const payerName = membersMap[settlement.payerId];
   const receiverName = membersMap[settlement.receiverId];
@@ -103,7 +104,13 @@ export function SettlementRow({
           </p>
 
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="xs">
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={() =>
+                openModal({ type: "settle-up", settlementId: settlement.id })
+              }
+            >
               Edit
             </Button>
             <Button
