@@ -15,7 +15,7 @@ export function MobileGroupSwitcher() {
   const { groups, activeGroupId, setActiveGroupId, currentUserId } =
     useGroupNav();
   const { theme, setTheme } = useThemeState();
-  const { closeModal } = useModalActions();
+  const { openModal, closeModal } = useModalActions();
   const isOpen = useLedgerStore(
     (state) => state.activeModal?.type === "group-switcher",
   );
@@ -47,7 +47,11 @@ export function MobileGroupSwitcher() {
       description="Switch active group or adjust theme"
       footer={
         <div className="w-full space-y-2.5">
-          <Button variant="secondary" className="w-full">
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => openModal({ type: "new-group" })}
+          >
             <svg
               className="size-4.5"
               fill="none"

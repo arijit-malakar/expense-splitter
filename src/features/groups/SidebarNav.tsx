@@ -1,4 +1,8 @@
-import { useGroupNav, useThemeState } from "../../store/selectors";
+import {
+  useGroupNav,
+  useModalActions,
+  useThemeState,
+} from "../../store/selectors";
 import { Logo } from "../../ui/Logo";
 import { ThemeSwitcher } from "../../ui/ThemeSwitcher";
 import { getMemberNetBalance } from "../../utils/calculations";
@@ -8,6 +12,7 @@ export function SidebarNav() {
   const { groups, activeGroupId, setActiveGroupId, currentUserId } =
     useGroupNav();
   const { theme, setTheme } = useThemeState();
+  const { openModal } = useModalActions();
 
   return (
     <aside
@@ -48,7 +53,11 @@ export function SidebarNav() {
       </div>
 
       <footer className="py-2 px-4 space-y-2 border-t border-slate-200 dark:border-slate-800/80">
-        <button className="w-full py-2 px-3 flex items-center gap-2 rounded-lg text-slate-600 transition-colors hover:bg-white/50 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/60 dark:active:bg-slate-800">
+        <button
+          type="button"
+          onClick={() => openModal({ type: "new-group" })}
+          className="w-full py-2 px-3 flex items-center gap-2 rounded-lg text-slate-600 transition-colors hover:bg-white/50 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/60 dark:active:bg-slate-800"
+        >
           <svg
             className="size-4.5 stroke-[2.5]"
             fill="none"
