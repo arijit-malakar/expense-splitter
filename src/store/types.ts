@@ -31,6 +31,15 @@ export interface GroupSlice {
     description?: string;
     members: Member[];
   }) => void;
+  updateGroup: (
+    groupId: string,
+    updates: {
+      name: string;
+      description?: string;
+      members: Member[];
+      formerMembers?: Member[];
+    },
+  ) => void;
   deleteGroup: (groupId: string) => void;
 }
 

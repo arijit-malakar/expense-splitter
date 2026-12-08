@@ -44,6 +44,7 @@ export interface Group {
   name: string;
   description?: string;
   members: Member[];
+  formerMembers?: Member[];
   expenses: Expense[];
   settlements: Settlement[];
 }

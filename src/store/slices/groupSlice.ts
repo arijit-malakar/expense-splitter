@@ -27,6 +27,16 @@ export const createGroupSlice: AppSlice<GroupSlice> = (set) => ({
     }));
   },
 
+  updateGroup: (groupId, { name, description, members, formerMembers }) => {
+    set((state) => ({
+      groups: state.groups.map((g) =>
+        g.id === groupId
+          ? { ...g, name, description, members, formerMembers }
+          : g,
+      ),
+    }));
+  },
+
   deleteGroup: (groupId) => {
     set((state) => {
       const filtered = state.groups.filter((g) => g.id !== groupId);

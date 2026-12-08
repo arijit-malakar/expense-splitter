@@ -12,7 +12,13 @@ import { Input } from "../../ui/Input";
 import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Avatar";
-import { AVATAR_PALETTE, getAvatarColor } from "../../utils/avatar";
+import { QuickAddMemberChip } from "./QuickAddMemberChip";
+import {
+  createUniqueMemberId,
+  getKnownContacts,
+  resolveCurrentUserName,
+} from "../../utils/members";
+import { getAvatarColor } from "../../utils/avatar";
 import { cx } from "../../utils/helpers";
 
 interface FormErrors {
@@ -37,78 +43,11 @@ interface NewGroupFormProps {
   }) => void;
 }
 
-const MEMBER_CHIP_BASE =
-  "inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 text-xs font-medium";
-
-const createRawMemberId = () =>
-  `m-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
-
-const pickUncollidingId = (
-  baseId: string,
-  blockedColors: ReadonlySet<string>,
-): string | null => {
-  if (blockedColors.size >= AVATAR_PALETTE.length) return null;
-  if (!blockedColors.has(getAvatarColor(baseId))) return baseId;
-
-  for (let i = 0; i < AVATAR_PALETTE.length * 4; i++) {
-    const candidate = `${baseId}-${i}`;
-    if (!blockedColors.has(getAvatarColor(candidate))) {
-      return candidate;
-    }
-  }
-  return null;
-};
-
-const createUniqueMemberId = (
-  rosterUsedColors: ReadonlySet<string>,
-  preferredExcludedColors: ReadonlySet<string>,
-): string => {
-  const baseId = createRawMemberId();
-  return (
-    pickUncollidingId(baseId, preferredExcludedColors) ??
-    pickUncollidingId(baseId, rosterUsedColors) ??
-    baseId
-  );
-};
-
-const resolveCurrentUserName = (groups: Group[], currentUserId: string) => {
-  for (const group of groups) {
-    const match = group.members.find((m) => m.id === currentUserId);
-    if (match?.name.trim()) return match.name.trim();
-  }
-  return "You";
-};
-
-const getKnownContacts = (groups: Group[], currentUserId: string): Member[] => {
-  const seenIds = new Set<string>([currentUserId]);
-  const seenNames = new Set<string>();
-  const contacts: Member[] = [];
-
-  for (const group of groups) {
-    for (const member of group.members) {
-      const normalizedName = member.name.trim().toLowerCase();
-      if (
-        !normalizedName ||
-        seenIds.has(member.id) ||
-        seenNames.has(normalizedName)
-      ) {
-        continue;
-      }
-      seenIds.add(member.id);
-      seenNames.add(normalizedName);
-      contacts.push({ id: member.id, name: member.name.trim() });
-    }
-  }
-
-  return contacts;
-};
-
 function MemberChip({ member, isYou, onRemove }: MemberChipProps) {
   return (
     <li
       className={cx(
-        MEMBER_CHIP_BASE,
-        "border-slate-200 text-slate-800 dark:border-slate-700/80 dark:text-slate-200",
+        "inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 text-xs font-medium border-slate-200 text-slate-800 dark:border-slate-700/80 dark:text-slate-200",
         isYou
           ? "pr-2.5 bg-slate-100/90 dark:bg-slate-800/80"
           : "pr-1.5 bg-white shadow-2xs dark:bg-slate-900 dark:shadow-none",
@@ -385,24 +324,11 @@ function NewGroupForm({
             </p>
             <div className="flex flex-wrap gap-1.5">
               {quickAddContacts.map((contact) => (
-                <button
+                <QuickAddMemberChip
                   key={contact.id}
-                  type="button"
-                  onClick={() => handleQuickAddContact(contact)}
-                  className={cx(
-                    MEMBER_CHIP_BASE,
-                    "border-dashed border-slate-300 bg-transparent pr-2.5 text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-100/70 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800/60 dark:hover:text-slate-100",
-                  )}
-                >
-                  <Avatar name={contact.name} seed={contact.id} size="sm" />
-                  <span>{contact.name}</span>
-                  <span
-                    aria-hidden="true"
-                    className="text-slate-400 dark:text-slate-500"
-                  >
-                    +
-                  </span>
-                </button>
+                  member={contact}
+                  onSelect={handleQuickAddContact}
+                />
               ))}
             </div>
           </div>
