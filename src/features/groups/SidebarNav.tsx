@@ -37,18 +37,24 @@ export function SidebarNav() {
           >
             Groups
           </h2>
-          <ul className="space-y-2 -mx-2">
-            {groups.map((group) => (
-              <GroupListItem
-                key={group.id}
-                id={group.id}
-                name={group.name}
-                isActive={group.id === activeGroupId}
-                userBalance={getMemberNetBalance(group, currentUserId)}
-                onSelect={setActiveGroupId}
-              />
-            ))}
-          </ul>
+          {groups.length > 0 ? (
+            <ul className="space-y-2 -mx-2">
+              {groups.map((group) => (
+                <GroupListItem
+                  key={group.id}
+                  id={group.id}
+                  name={group.name}
+                  isActive={group.id === activeGroupId}
+                  userBalance={getMemberNetBalance(group, currentUserId)}
+                  onSelect={setActiveGroupId}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="py-2 text-xs text-slate-500 dark:text-slate-400">
+              No groups to display
+            </p>
+          )}
         </nav>
       </div>
 
