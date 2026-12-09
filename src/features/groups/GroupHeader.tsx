@@ -72,6 +72,7 @@ export function GroupHeader() {
             variant="secondary"
             size="icon-sm"
             aria-label="Group settings"
+            onClick={() => openModal({ type: "settings" })}
           >
             <svg
               className="size-4.5"

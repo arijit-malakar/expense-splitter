@@ -4,6 +4,7 @@ import { Button } from "../../ui/Button";
 import { CountPill } from "../../ui/CountPill";
 import { ExpenseRow } from "./ExpenseRow";
 import { SettlementRow } from "./SettlementRow";
+import { getGroupMemberLookup } from "../../utils/members";
 
 type ActivityItem =
   | ({ type: "expense" } & Expense)
@@ -27,9 +28,7 @@ export function ActivityFeed() {
 
   if (!activeGroup) return null;
 
-  const membersMap: Record<string, string> = Object.fromEntries(
-    activeGroup.members.map((m) => [m.id, m.name]),
-  );
+  const membersMap = getGroupMemberLookup(activeGroup);
 
   const timeline = getActivityTimeline(
     activeGroup.expenses,

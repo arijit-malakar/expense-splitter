@@ -14,6 +14,7 @@ import {
   inferExpenseCategory,
 } from "../../utils/categories";
 import { calculateSplits } from "../../utils/calculations";
+import { getReferencedFormerMembers } from "../../utils/members";
 import {
   formatCurrency,
   formatEditableDecimal,
@@ -126,11 +127,26 @@ function ExpenseForm({
   initialExpense,
   onSave,
 }: ExpenseFormProps) {
+  const referencedFormer = initialExpense
+    ? getReferencedFormerMembers(
+        group,
+        new Set([
+          initialExpense.paidBy,
+          ...initialExpense.splits.map((s) => s.memberId),
+        ]),
+      )
+    : [];
+  const formerMemberIds = new Set(referencedFormer.map((m) => m.id));
+  const effectiveGroup: Group =
+    referencedFormer.length > 0
+      ? { ...group, members: [...group.members, ...referencedFormer] }
+      : group;
+
   const defaultPayerId =
     initialExpense?.paidBy ??
-    (group.members.some((m) => m.id === currentUserId)
+    (effectiveGroup.members.some((m) => m.id === currentUserId)
       ? currentUserId
-      : (group.members[0]?.id ?? ""));
+      : (effectiveGroup.members[0]?.id ?? ""));
 
   const [description, setDescription] = useState(
     initialExpense?.description ?? "",
@@ -155,24 +171,24 @@ function ExpenseForm({
   const [includedMemberIds, setIncludedMemberIds] = useState<string[]>(() =>
     initialExpense && initialExpense.splitType === "equal"
       ? initialExpense.splits.map((s) => s.memberId)
-      : group.members.map((m) => m.id),
+      : effectiveGroup.members.map((m) => m.id),
   );
 
   const [exactDrafts, setExactDrafts] = useState<Record<string, string>>(() =>
-    buildMemberDrafts(group, "", initialExpense, "exact", (split) =>
+    buildMemberDrafts(effectiveGroup, "", initialExpense, "exact", (split) =>
       split ? split.owedAmount.toFixed(2) : "",
     ),
   );
 
   const [shareDrafts, setShareDrafts] = useState<Record<string, string>>(() =>
-    buildMemberDrafts(group, "1", initialExpense, "shares", (split) =>
+    buildMemberDrafts(effectiveGroup, "1", initialExpense, "shares", (split) =>
       String(split?.shareUnits ?? 0),
     ),
   );
 
   const [percentageDrafts, setPercentageDrafts] = useState<
     Record<string, string>
-  >(() => derivePercentageDrafts(group, initialExpense));
+  >(() => derivePercentageDrafts(effectiveGroup, initialExpense));
 
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -180,38 +196,48 @@ function ExpenseForm({
   const amountRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
 
-  const payerOptions: DropdownOption[] = group.members.map((member) => ({
-    value: member.id,
-    label: member.name,
-    badge: member.id === currentUserId ? "(You)" : undefined,
-    icon: <Avatar name={member.name} seed={member.id} size="sm" />,
-  }));
+  const payerOptions: DropdownOption[] = effectiveGroup.members.map(
+    (member) => ({
+      value: member.id,
+      label: member.name,
+      badge:
+        member.id === currentUserId
+          ? "(You)"
+          : formerMemberIds.has(member.id)
+            ? "(Former)"
+            : undefined,
+      icon: <Avatar name={member.name} seed={member.id} size="sm" />,
+    }),
+  );
 
   const amountCents = parseCurrencyCents(amountDraft);
   const totalAmount = fromCents(amountCents);
 
   const exactAmountsMap: Record<string, number> = Object.fromEntries(
-    group.members.map((m) => [
+    effectiveGroup.members.map((m) => [
       m.id,
       fromCents(parseCurrencyCents(exactDrafts[m.id])),
     ]),
   );
 
   const shareUnitsMap: Record<string, number> = Object.fromEntries(
-    group.members.map((m) => {
+    effectiveGroup.members.map((m) => {
       const parsed = Number.parseInt(shareDrafts[m.id], 10);
       return [m.id, Number.isFinite(parsed) ? parsed : 0];
     }),
   );
 
   const percentagesMap: Record<string, number> = Object.fromEntries(
-    group.members.map((m) => [m.id, parseDecimalDraft(percentageDrafts[m.id])]),
+    effectiveGroup.members.map((m) => [
+      m.id,
+      parseDecimalDraft(percentageDrafts[m.id]),
+    ]),
   );
 
   const previewSplits = calculateSplits({
     amount: totalAmount,
     splitType,
-    members: group.members,
+    members: effectiveGroup.members,
     includedMemberIds,
     exactAmounts: exactAmountsMap,
     shareUnits: shareUnitsMap,
@@ -222,18 +248,18 @@ function ExpenseForm({
     previewSplits.map((s) => [s.memberId, s.owedAmount]),
   );
 
-  const exactSumCents = group.members.reduce(
+  const exactSumCents = effectiveGroup.members.reduce(
     (sum, m) => sum + parseCurrencyCents(exactDrafts[m.id]),
     0,
   );
   const exactDiffCents = amountCents - exactSumCents;
 
-  const totalShares = group.members.reduce(
+  const totalShares = effectiveGroup.members.reduce(
     (sum, m) => sum + shareUnitsMap[m.id],
     0,
   );
 
-  const totalPctBps = group.members.reduce(
+  const totalPctBps = effectiveGroup.members.reduce(
     (sum, m) => sum + toBasisPoints(percentagesMap[m.id]),
     0,
   );
@@ -323,7 +349,7 @@ function ExpenseForm({
     const splits = calculateSplits({
       amount: totalAmount,
       splitType,
-      members: group.members,
+      members: effectiveGroup.members,
       includedMemberIds,
       exactAmounts: exactAmountsMap,
       shareUnits: shareUnitsMap,
@@ -440,6 +466,7 @@ function ExpenseForm({
         splitType={splitType}
         amountCents={amountCents}
         includedMemberIds={includedMemberIds}
+        formerMemberIds={formerMemberIds}
         exactDrafts={exactDrafts}
         shareDrafts={shareDrafts}
         shareUnitsMap={shareUnitsMap}

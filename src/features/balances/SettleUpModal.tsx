@@ -8,6 +8,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Dropdown, type DropdownOption } from "../../ui/Dropdown";
 import { Input } from "../../ui/Input";
 import { getGroupNetBalances, simplifyDebts } from "../../utils/calculations";
+import { getReferencedFormerMembers } from "../../utils/members";
 import {
   formatCurrency,
   getInitialDateValue,
@@ -158,9 +159,21 @@ function SettleUpForm({
   prefill,
   onSave,
 }: SettleUpFormProps) {
+  const referencedFormer = initialSettlement
+    ? getReferencedFormerMembers(
+        group,
+        new Set([initialSettlement.payerId, initialSettlement.receiverId]),
+      )
+    : [];
+  const formerMemberIds = new Set(referencedFormer.map((m) => m.id));
+
   const effectiveGroup: Group = initialSettlement
     ? {
         ...group,
+        members:
+          referencedFormer.length > 0
+            ? [...group.members, ...referencedFormer]
+            : group.members,
         settlements: group.settlements.filter(
           (s) => s.id !== initialSettlement.id,
         ),
@@ -177,9 +190,10 @@ function SettleUpForm({
 
   const fallbackPayerId = group.members.some((m) => m.id === currentUserId)
     ? currentUserId
-    : (group.members[0]?.id ?? "");
+    : (effectiveGroup.members[0]?.id ?? "");
   const fallbackReceiverId =
-    group.members.find((m) => m.id !== fallbackPayerId)?.id ?? fallbackPayerId;
+    effectiveGroup.members.find((m) => m.id !== fallbackPayerId)?.id ??
+    fallbackPayerId;
 
   const [payerId, setPayerId] = useState(
     initialSettlement?.payerId ??
@@ -212,18 +226,27 @@ function SettleUpForm({
   const amountRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
 
-  const membersById = new Map(group.members.map((m) => [m.id, m.name]));
+  const membersById = new Map(
+    effectiveGroup.members.map((m) => [m.id, m.name]),
+  );
 
-  const memberOptions: DropdownOption[] = group.members.map((member) => {
-    const balanceCents = toCents(netBalances[member.id] ?? 0);
-    return {
-      value: member.id,
-      label: member.name,
-      badge: member.id === currentUserId ? "(You)" : undefined,
-      description: formatMemberBalanceDescription(balanceCents),
-      icon: <Avatar name={member.name} seed={member.id} size="sm" />,
-    };
-  });
+  const memberOptions: DropdownOption[] = effectiveGroup.members.map(
+    (member) => {
+      const balanceCents = toCents(netBalances[member.id] ?? 0);
+      return {
+        value: member.id,
+        label: member.name,
+        badge:
+          member.id === currentUserId
+            ? "(You)"
+            : formerMemberIds.has(member.id)
+              ? "(Former)"
+              : undefined,
+        description: formatMemberBalanceDescription(balanceCents),
+        icon: <Avatar name={member.name} seed={member.id} size="sm" />,
+      };
+    },
+  );
 
   const amountCents = parseCurrencyCents(amountDraft);
   const pairSuggestedDebt = prioritizedDebts.find(
@@ -267,7 +290,7 @@ function SettleUpForm({
   };
 
   const handleSwap = () => {
-    if (group.members.length < 2) return;
+    if (effectiveGroup.members.length < 2) return;
     const nextPayerId = receiverId;
     const nextReceiverId = payerId;
     setPayerId(nextPayerId);
@@ -394,14 +417,14 @@ function SettleUpForm({
             options={memberOptions}
             value={payerId}
             onChange={handlePayerChange}
-            disabled={group.members.length < 2}
+            disabled={effectiveGroup.members.length < 2}
           />
 
           <Button
             variant="secondary"
             size="icon-lg"
             onClick={handleSwap}
-            disabled={group.members.length < 2}
+            disabled={effectiveGroup.members.length < 2}
             aria-label="Swap payer and receiver"
             className="justify-self-center"
           >
@@ -426,7 +449,7 @@ function SettleUpForm({
             options={memberOptions}
             value={receiverId}
             onChange={handleReceiverChange}
-            disabled={group.members.length < 2}
+            disabled={effectiveGroup.members.length < 2}
           />
         </div>
 

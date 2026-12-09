@@ -10,6 +10,7 @@ import { MobileGroupSwitcher } from "./features/groups/MobileGroupSwitcher";
 import { AddExpenseModal } from "./features/expenses/AddExpenseModal";
 import { SettleUpModal } from "./features/balances/SettleUpModal";
 import { NewGroupModal } from "./features/groups/NewGroupModal";
+import { GroupSettingsModal } from "./features/groups/GroupSettingsModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { Button } from "./ui/Button";
 
@@ -57,6 +58,7 @@ export default function App() {
       <AddExpenseModal />
       <SettleUpModal />
       <NewGroupModal />
+      <GroupSettingsModal />
 
       <ConfirmDialog
         isOpen={confirmDialog !== null}

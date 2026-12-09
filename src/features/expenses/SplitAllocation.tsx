@@ -121,6 +121,7 @@ const getSplitSummary = ({
 interface MemberRowIdentityProps {
   member: Member;
   isYou: boolean;
+  isFormer?: boolean;
   leading?: ReactNode;
   subtitle?: string;
 }
@@ -128,6 +129,7 @@ interface MemberRowIdentityProps {
 function MemberRowIdentity({
   member,
   isYou,
+  isFormer = false,
   leading,
   subtitle,
 }: MemberRowIdentityProps) {
@@ -141,6 +143,11 @@ function MemberRowIdentity({
           {isYou && (
             <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
               (You)
+            </span>
+          )}
+          {isFormer && (
+            <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
+              (Former)
             </span>
           )}
         </span>
@@ -163,6 +170,7 @@ interface SplitMemberRowProps extends MemberRowIdentityProps {
 function SplitMemberRow({
   member,
   isYou,
+  isFormer,
   leading,
   subtitle,
   checked,
@@ -174,6 +182,7 @@ function SplitMemberRow({
       <MemberRowIdentity
         member={member}
         isYou={isYou}
+        isFormer={isFormer}
         leading={leading}
         subtitle={subtitle}
       />
@@ -209,6 +218,7 @@ interface SplitAllocationProps {
   splitType: SplitType;
   amountCents: number;
   includedMemberIds: readonly string[];
+  formerMemberIds?: ReadonlySet<string>;
   exactDrafts: Record<string, string>;
   shareDrafts: Record<string, string>;
   shareUnitsMap: Record<string, number>;
@@ -233,6 +243,7 @@ export function SplitAllocation({
   splitType,
   amountCents,
   includedMemberIds,
+  formerMemberIds,
   exactDrafts,
   shareDrafts,
   shareUnitsMap,
@@ -328,6 +339,7 @@ export function SplitAllocation({
       <ul className="divide-y divide-slate-200/80 overflow-hidden rounded-xl border border-slate-200 bg-white/80 dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-950/40">
         {members.map((member) => {
           const isYou = member.id === currentUserId;
+          const isFormer = Boolean(formerMemberIds?.has(member.id));
           const previewOwed = previewOwedByMember.get(member.id) ?? 0;
 
           if (splitType === "equal") {
@@ -337,6 +349,7 @@ export function SplitAllocation({
                 key={member.id}
                 member={member}
                 isYou={isYou}
+                isFormer={isFormer}
                 leading={
                   <span
                     className={cx(
@@ -379,7 +392,12 @@ export function SplitAllocation({
 
           if (splitType === "exact") {
             return (
-              <SplitMemberRow key={member.id} member={member} isYou={isYou}>
+              <SplitMemberRow
+                key={member.id}
+                member={member}
+                isYou={isYou}
+                isFormer={isFormer}
+              >
                 <Input
                   size="sm"
                   type="text"
@@ -412,6 +430,7 @@ export function SplitAllocation({
                 key={member.id}
                 member={member}
                 isYou={isYou}
+                isFormer={isFormer}
                 subtitle={formatCurrency(previewOwed)}
               >
                 <div className="flex shrink-0 items-center gap-1">
@@ -458,6 +477,7 @@ export function SplitAllocation({
               key={member.id}
               member={member}
               isYou={isYou}
+              isFormer={isFormer}
               subtitle={formatCurrency(previewOwed)}
             >
               <Input
