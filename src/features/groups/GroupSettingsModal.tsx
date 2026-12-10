@@ -6,7 +6,6 @@ import {
   type SubmitEvent,
 } from "react";
 import type { Group, Member } from "../../types";
-import { useActiveGroup } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
@@ -51,8 +50,6 @@ interface GroupSettingsPayload {
 interface GroupSettingsFormProps {
   formId: string;
   group: Group;
-  groups: Group[];
-  currentUserId: string;
   isDirty: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onSave: (payload: GroupSettingsPayload) => void;
@@ -89,21 +86,25 @@ const computeNextFormerMembers = (
 function GroupSettingsForm({
   formId,
   group,
-  groups,
-  currentUserId,
   isDirty,
   onDirtyChange,
   onSave,
   onRequestDelete,
 }: GroupSettingsFormProps) {
+  const groups = useLedgerStore((state) => state.groups);
+  const currentUserId = useLedgerStore((state) => state.currentUserId);
+
   const baseId = useId();
   const descriptionId = `${baseId}-description`;
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  const [name, setName] = useState(group.name);
-  const [description, setDescription] = useState(group.description ?? "");
-  const [draftMembers, setDraftMembers] = useState<Member[]>(group.members);
-  const [memberDraft, setMemberDraft] = useState("");
+  const [draft, setDraft] = useState<DraftSnapshot>(() => ({
+    name: group.name,
+    description: group.description ?? "",
+    members: group.members,
+    memberDraft: "",
+  }));
+  const { name, description, members: draftMembers, memberDraft } = draft;
   const [errors, setErrors] = useState<FormErrors>({});
 
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -154,14 +155,6 @@ function GroupSettingsForm({
 
   const quickAddContacts = [...restorableMembers, ...externalContacts];
 
-  const rosterUsedColors = new Set(
-    draftMembers.map((m) => getAvatarColor(m.id)),
-  );
-  const preferredExcludedColors = new Set([
-    ...rosterUsedColors,
-    ...quickAddContacts.map((c) => getAvatarColor(c.id)),
-  ]);
-
   const tabs: readonly { id: SettingsTab; label: string }[] = [
     { id: "general", label: "General" },
     { id: "members", label: `Members (${draftMembers.length})` },
@@ -174,18 +167,12 @@ function GroupSettingsForm({
       (group.description?.trim() || undefined) ||
     next.memberDraft.trim().length > 0 ||
     next.members.length !== group.members.length ||
-    next.members.some((m, index) => m.id !== group.members[index].id);
+    next.members.some((m) => !existingMemberIds.has(m.id));
 
-  const syncDirty = (overrides: Partial<DraftSnapshot>) => {
-    onDirtyChange(
-      isSnapshotDirty({
-        name,
-        description,
-        members: draftMembers,
-        memberDraft,
-        ...overrides,
-      }),
-    );
+  const updateDraft = (patch: Partial<DraftSnapshot>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    onDirtyChange(isSnapshotDirty(next));
   };
 
   const clearError = (field: keyof FormErrors) => {
@@ -198,6 +185,14 @@ function GroupSettingsForm({
         contact.name.trim().toLowerCase() === trimmedName.toLowerCase(),
     );
     if (knownMatch) return knownMatch;
+
+    const rosterUsedColors = new Set(
+      draftMembers.map((m) => getAvatarColor(m.id)),
+    );
+    const preferredExcludedColors = new Set([
+      ...rosterUsedColors,
+      ...quickAddContacts.map((c) => getAvatarColor(c.id)),
+    ]);
 
     return {
       id: createUniqueMemberId(rosterUsedColors, preferredExcludedColors),
@@ -222,11 +217,11 @@ function GroupSettingsForm({
       return;
     }
 
-    const nextMembers = [...draftMembers, resolveMemberToAdd(trimmed)];
-    setDraftMembers(nextMembers);
-    setMemberDraft("");
+    updateDraft({
+      members: [...draftMembers, resolveMemberToAdd(trimmed)],
+      memberDraft: "",
+    });
     clearError("member");
-    syncDirty({ members: nextMembers, memberDraft: "" });
     memberInputRef.current?.focus();
   };
 
@@ -238,10 +233,8 @@ function GroupSettingsForm({
       return;
     }
 
-    const nextMembers = [...draftMembers, contact];
-    setDraftMembers(nextMembers);
+    updateDraft({ members: [...draftMembers, contact] });
     clearError("member");
-    syncDirty({ members: nextMembers });
   };
 
   const handleRemoveMember = (memberId: string) => {
@@ -256,10 +249,8 @@ function GroupSettingsForm({
       : 0;
     if (balanceCents !== 0) return;
 
-    const nextMembers = draftMembers.filter((m) => m.id !== memberId);
-    setDraftMembers(nextMembers);
+    updateDraft({ members: draftMembers.filter((m) => m.id !== memberId) });
     clearError("member");
-    syncDirty({ members: nextMembers });
   };
 
   const handleMemberKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -376,243 +367,248 @@ function GroupSettingsForm({
         })}
       </div>
 
-      {/* General tab */}
-      <div
-        id={`${baseId}-panel-general`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-general`}
-        hidden={activeTab !== "general"}
-        className="space-y-4"
-      >
-        <Input
-          ref={nameRef}
-          label="Group name"
-          placeholder="e.g., Trip to Japan"
-          value={name}
-          onChange={(e) => {
-            const nextName = e.target.value;
-            setName(nextName);
-            clearError("name");
-            syncDirty({ name: nextName });
-          }}
-          error={errors.name}
-        />
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor={descriptionId}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-          >
-            Description{" "}
-            <span className="font-normal text-slate-400 dark:text-slate-500">
-              (optional)
-            </span>
-          </label>
-          <textarea
-            id={descriptionId}
-            rows={2}
-            placeholder="What are you splitting? Flights, dinners, shared bills..."
-            value={description}
-            onChange={(e) => {
-              const nextDesc = e.target.value;
-              setDescription(nextDesc);
-              syncDirty({ description: nextDesc });
-            }}
-            className={cx(
-              "w-full min-h-15 field-sizing-content max-h-36 px-3 py-2 rounded-lg border text-base md:text-sm bg-white text-slate-900 placeholder:text-slate-400 transition-colors",
-              "border-slate-300/90 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20",
-              "dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:border-slate-700/80 dark:focus:border-blue-400",
-            )}
-          />
-        </div>
-      </div>
-
-      {/* Members tab */}
-      <div
-        id={`${baseId}-panel-members`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-members`}
-        hidden={activeTab !== "members"}
-        className="space-y-4"
-      >
-        <div className="space-y-2.5">
-          <div className="flex items-end gap-2">
-            <Input
-              ref={memberInputRef}
-              label="Add member"
-              placeholder="e.g., Brian Jones"
-              value={memberDraft}
-              onChange={(e) => {
-                const nextDraft = e.target.value;
-                setMemberDraft(nextDraft);
-                clearError("member");
-                syncDirty({ memberDraft: nextDraft });
-              }}
-              onKeyDown={handleMemberKeyDown}
-              error={errors.member}
-              className="flex-1 min-w-0"
-            />
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={handleAddTypedMember}
-              className={cx(
-                "h-10.5 md:h-10 shrink-0",
-                errors.member && "self-start mt-5.5",
-              )}
-            >
-              Add
-            </Button>
-          </div>
-
-          {quickAddContacts.length > 0 && (
-            <div className="space-y-1.5 pt-0.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Quick add
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {quickAddContacts.map((contact) => {
-                  const isFormer =
-                    persistedFormerIds.has(contact.id) &&
-                    !existingMemberIds.has(contact.id);
-                  return (
-                    <QuickAddMemberChip
-                      key={contact.id}
-                      member={contact}
-                      tag={isFormer ? "Former" : undefined}
-                      onSelect={handleQuickAddContact}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+      <div className="grid">
+        {/* General tab */}
+        <div
+          id={`${baseId}-panel-general`}
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-general`}
+          inert={activeTab !== "general"}
+          className={cx(
+            "col-start-1 row-start-1 self-start space-y-4",
+            activeTab !== "general" && "invisible",
           )}
-        </div>
+        >
+          <Input
+            ref={nameRef}
+            label="Group name"
+            placeholder="e.g., Trip to Japan"
+            value={name}
+            onChange={(e) => {
+              updateDraft({ name: e.target.value });
+              clearError("name");
+            }}
+            error={errors.name}
+          />
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Current roster
-            </span>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              Only settled members ($0.00) can be removed
-            </span>
+          <div className="space-y-1.5">
+            <label
+              htmlFor={descriptionId}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
+              Description{" "}
+              <span className="font-normal text-slate-400 dark:text-slate-500">
+                (optional)
+              </span>
+            </label>
+            <textarea
+              id={descriptionId}
+              rows={2}
+              placeholder="What are you splitting? Flights, dinners, shared bills..."
+              value={description}
+              onChange={(e) => updateDraft({ description: e.target.value })}
+              className={cx(
+                "w-full min-h-15 field-sizing-content max-h-36 px-3 py-2 rounded-lg border text-base md:text-sm bg-white text-slate-900 placeholder:text-slate-400 transition-colors",
+                "border-slate-300/90 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20",
+                "dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:border-slate-700/80 dark:focus:border-blue-400",
+              )}
+            />
           </div>
-
-          <ul
-            aria-label="Group members"
-            className="divide-y divide-slate-200/80 overflow-hidden rounded-xl border border-slate-200 bg-white/80 dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-950/40"
-          >
-            {draftMembers.map((member) => {
-              const isYou = member.id === currentUserId;
-              const isExisting = existingMemberIds.has(member.id);
-              const balance = isExisting ? (netBalances[member.id] ?? 0) : 0;
-              const balanceCents = toCents(balance);
-              const hasBalance = balanceCents !== 0;
-              const belowMinMembers = draftMembers.length <= MIN_GROUP_MEMBERS;
-              const canRemove = !isYou && !hasBalance && !belowMinMembers;
-
-              let statusReason: string | null = null;
-              if (!isYou) {
-                if (hasBalance) {
-                  statusReason = "Settle balance to remove";
-                } else if (belowMinMembers) {
-                  statusReason = `Min ${MIN_GROUP_MEMBERS} members`;
-                }
-              }
-
-              return (
-                <li
-                  key={member.id}
-                  className="flex items-center justify-between gap-2.5 px-3 py-2.5"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar name={member.name} seed={member.id} size="md" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                          {member.name}
-                        </span>
-                        {isYou && (
-                          <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-                            (You)
-                          </span>
-                        )}
-                        {!isExisting && (
-                          <span className="shrink-0 rounded-full bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
-                            New
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        <span
-                          className={cx(
-                            "font-mono font-medium",
-                            getBalanceTextClass(balance),
-                          )}
-                        >
-                          {formatSignedBalance(balance)}
-                        </span>
-                        {statusReason && <span> · {statusReason}</span>}
-                      </p>
-                    </div>
-                  </div>
-
-                  {isYou ? (
-                    <span className="shrink-0 px-2 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                      Locked
-                    </span>
-                  ) : (
-                    <Button
-                      variant="danger-subtle"
-                      size="xs"
-                      disabled={!canRemove}
-                      onClick={() => handleRemoveMember(member.id)}
-                      aria-label={`Remove ${member.name}`}
-                      className="shrink-0"
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
         </div>
-      </div>
 
-      {/* Danger zone tab */}
-      <div
-        id={`${baseId}-panel-danger`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-danger`}
-        hidden={activeTab !== "danger"}
-      >
-        <div className="rounded-xl border border-rose-300/70 bg-rose-50/70 p-4 space-y-3 dark:border-rose-500/30 dark:bg-rose-500/10">
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-rose-700 dark:text-rose-300">
-              Delete group
-            </h3>
-            <p className="text-xs leading-relaxed text-rose-700/85 dark:text-rose-300/85">
-              Permanently delete <strong>{group.name}</strong> along with its{" "}
-              {group.expenses.length}{" "}
-              {group.expenses.length === 1 ? "expense" : "expenses"} and{" "}
-              {group.settlements.length}{" "}
-              {group.settlements.length === 1 ? "settlement" : "settlements"}.
-              This cannot be undone.
-            </p>
-            {hasUnsettledBalances && (
-              <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
-                Note: This group has unsettled balances.
-              </p>
+        {/* Members tab */}
+        <div
+          id={`${baseId}-panel-members`}
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-members`}
+          inert={activeTab !== "members"}
+          className={cx(
+            "col-start-1 row-start-1 self-start space-y-4",
+            activeTab !== "members" && "invisible",
+          )}
+        >
+          <div className="space-y-2.5">
+            <div className="flex items-end gap-2">
+              <Input
+                ref={memberInputRef}
+                label="Add member"
+                placeholder="e.g., Brian Jones"
+                value={memberDraft}
+                onChange={(e) => {
+                  updateDraft({ memberDraft: e.target.value });
+                  clearError("member");
+                }}
+                onKeyDown={handleMemberKeyDown}
+                error={errors.member}
+                className="flex-1 min-w-0"
+              />
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={handleAddTypedMember}
+                className={cx(
+                  "h-10.5 md:h-10 shrink-0",
+                  errors.member && "self-start mt-5.5",
+                )}
+              >
+                Add
+              </Button>
+            </div>
+
+            {quickAddContacts.length > 0 && (
+              <div className="space-y-1.5 pt-0.5">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Quick add
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {quickAddContacts.map((contact) => {
+                    const isFormer =
+                      persistedFormerIds.has(contact.id) &&
+                      !existingMemberIds.has(contact.id);
+                    return (
+                      <QuickAddMemberChip
+                        key={contact.id}
+                        member={contact}
+                        tag={isFormer ? "Former" : undefined}
+                        onSelect={handleQuickAddContact}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
 
-          <div className="flex justify-end">
-            <Button variant="danger" size="sm" onClick={onRequestDelete}>
-              Delete group
-            </Button>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                Current roster
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Only settled members ($0.00) can be removed
+              </span>
+            </div>
+
+            <ul
+              aria-label="Group members"
+              className="max-h-60 overflow-y-auto divide-y divide-slate-200/80 rounded-xl border border-slate-200 bg-white/80 dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-950/40"
+            >
+              {draftMembers.map((member) => {
+                const isYou = member.id === currentUserId;
+                const isExisting = existingMemberIds.has(member.id);
+                const balance = isExisting ? (netBalances[member.id] ?? 0) : 0;
+                const balanceCents = toCents(balance);
+                const hasBalance = balanceCents !== 0;
+                const belowMinMembers =
+                  draftMembers.length <= MIN_GROUP_MEMBERS;
+                const canRemove = !isYou && !hasBalance && !belowMinMembers;
+
+                let statusReason: string | null = null;
+                if (!isYou) {
+                  if (hasBalance) {
+                    statusReason = "Settle balance to remove";
+                  } else if (belowMinMembers) {
+                    statusReason = `Min ${MIN_GROUP_MEMBERS} members`;
+                  }
+                }
+
+                return (
+                  <li
+                    key={member.id}
+                    className="flex items-center justify-between gap-2.5 px-3 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar name={member.name} seed={member.id} size="md" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {member.name}
+                          </span>
+                          {isYou && (
+                            <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                              (You)
+                            </span>
+                          )}
+                          {!isExisting && (
+                            <span className="shrink-0 rounded-full bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                              New
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <span
+                            className={cx(
+                              "font-mono font-medium",
+                              getBalanceTextClass(balance),
+                            )}
+                          >
+                            {formatSignedBalance(balance)}
+                          </span>
+                          {statusReason && <span> · {statusReason}</span>}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isYou ? (
+                      <span className="shrink-0 px-2 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                        Locked
+                      </span>
+                    ) : (
+                      <Button
+                        variant="danger-subtle"
+                        size="xs"
+                        disabled={!canRemove}
+                        onClick={() => handleRemoveMember(member.id)}
+                        aria-label={`Remove ${member.name}`}
+                        className="shrink-0"
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+
+        {/* Danger zone tab */}
+        <div
+          id={`${baseId}-panel-danger`}
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-danger`}
+          inert={activeTab !== "danger"}
+          className={cx(
+            "col-start-1 row-start-1 self-start space-y-4",
+            activeTab !== "danger" && "invisible",
+          )}
+        >
+          <div className="rounded-xl border border-rose-300/70 bg-rose-50/70 p-4 space-y-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+                Delete group
+              </h3>
+              <p className="text-xs leading-relaxed text-rose-700/85 dark:text-rose-300/85">
+                Permanently delete <strong>{group.name}</strong> along with its{" "}
+                {group.expenses.length}{" "}
+                {group.expenses.length === 1 ? "expense" : "expenses"} and{" "}
+                {group.settlements.length}{" "}
+                {group.settlements.length === 1 ? "settlement" : "settlements"}.
+                This cannot be undone.
+              </p>
+              {hasUnsettledBalances && (
+                <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
+                  Note: This group has unsettled balances.
+                </p>
+              )}
+            </div>
+
+            <div className="flex justify-end">
+              <Button variant="danger" size="sm" onClick={onRequestDelete}>
+                Delete group
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -621,11 +617,10 @@ function GroupSettingsForm({
 }
 
 export function GroupSettingsModal() {
-  const activeGroup = useActiveGroup();
-  const groups = useLedgerStore((state) => state.groups);
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
-  const isOpen = useLedgerStore(
-    (state) => state.activeModal?.type === "settings",
+  const activeGroup = useLedgerStore((state) =>
+    state.activeModal?.type === "settings"
+      ? state.groups.find((g) => g.id === state.activeGroupId)
+      : undefined,
   );
   const closeModal = useLedgerStore((state) => state.closeModal);
   const updateGroup = useLedgerStore((state) => state.updateGroup);
@@ -666,7 +661,7 @@ export function GroupSettingsModal() {
 
   return (
     <Dialog
-      isOpen={Boolean(isOpen && activeGroup)}
+      isOpen={Boolean(activeGroup)}
       onClose={handleClose}
       title="Group settings"
       description={activeGroup?.name}
@@ -676,7 +671,12 @@ export function GroupSettingsModal() {
           <Button variant="secondary" size="sm" onClick={handleClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} size="sm" disabled={!isDirty}>
+          <Button
+            type="submit"
+            form={formId}
+            size="sm"
+            disabled={!(Boolean(activeGroup) && isDirty)}
+          >
             Save changes
           </Button>
         </>
@@ -687,8 +687,6 @@ export function GroupSettingsModal() {
           key={activeGroup.id}
           formId={formId}
           group={activeGroup}
-          groups={groups}
-          currentUserId={currentUserId}
           isDirty={isDirty}
           onDirtyChange={setIsDirty}
           onSave={handleSave}
