@@ -461,7 +461,7 @@ function ExpenseForm({
       />
 
       <SplitAllocation
-        members={group.members}
+        members={effectiveGroup.members}
         currentUserId={currentUserId}
         splitType={splitType}
         amountCents={amountCents}

@@ -1,6 +1,8 @@
 import type { Group, Member } from "../types";
 import { AVATAR_PALETTE, getAvatarColor } from "./avatar";
 
+export const MIN_GROUP_MEMBERS = 2;
+
 const createRawMemberId = () =>
   `m-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
 
@@ -43,31 +45,57 @@ export const resolveCurrentUserName = (
   return "You";
 };
 
-export const getKnownContacts = (
-  groups: Group[],
-  currentUserId: string,
-): Member[] => {
-  const seenIds = new Set<string>([currentUserId]);
-  const seenNames = new Set<string>();
-  const contacts: Member[] = [];
+export const getQuickAddContacts = ({
+  groups,
+  currentUserId,
+  draftMembers,
+  group,
+}: {
+  groups: readonly Group[];
+  currentUserId: string;
+  draftMembers: readonly Member[];
+  group?: Group;
+}): Member[] => {
+  const seenIds = new Set<string>([
+    currentUserId,
+    ...draftMembers.map((m) => m.id),
+  ]);
+  const seenNamesLower = new Set<string>(
+    draftMembers.map((m) => m.name.trim().toLowerCase()),
+  );
+  const candidates: Member[] = [];
 
-  for (const group of groups) {
-    for (const member of group.members) {
-      const normalizedName = member.name.trim().toLowerCase();
-      if (
-        !normalizedName ||
-        seenIds.has(member.id) ||
-        seenNames.has(normalizedName)
-      ) {
-        continue;
-      }
-      seenIds.add(member.id);
-      seenNames.add(normalizedName);
-      contacts.push({ id: member.id, name: member.name.trim() });
+  const pushIfNew = (member: Member) => {
+    const trimmedName = member.name.trim();
+    const normalized = trimmedName.toLowerCase();
+    if (
+      !normalized ||
+      seenIds.has(member.id) ||
+      seenNamesLower.has(normalized)
+    ) {
+      return;
+    }
+    seenIds.add(member.id);
+    seenNamesLower.add(normalized);
+    candidates.push({ id: member.id, name: trimmedName });
+  };
+
+  if (group) {
+    for (const former of group.formerMembers ?? []) {
+      pushIfNew(former);
+    }
+    for (const existing of group.members) {
+      pushIfNew(existing);
     }
   }
 
-  return contacts;
+  for (const candidateGroup of groups) {
+    for (const member of candidateGroup.members) {
+      pushIfNew(member);
+    }
+  }
+
+  return candidates;
 };
 
 export const getReferencedMemberIds = (group: Group): Set<string> => {

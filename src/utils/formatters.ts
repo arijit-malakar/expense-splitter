@@ -63,3 +63,9 @@ export const formatEditableDecimal = (value: number): string => {
   const rounded = Math.round(value * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 };
+
+export const formatCountLabel = (
+  count: number,
+  singular: string,
+  plural = `${singular}s`,
+): string => `${count} ${count === 1 ? singular : plural}`;

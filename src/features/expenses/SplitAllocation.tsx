@@ -3,7 +3,11 @@ import type { Member, SplitType } from "../../types";
 import { Avatar } from "../../ui/Avatar";
 import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
-import { formatCurrency, formatEditableDecimal } from "../../utils/formatters";
+import {
+  formatCountLabel,
+  formatCurrency,
+  formatEditableDecimal,
+} from "../../utils/formatters";
 import {
   cx,
   fromBasisPoints,
@@ -96,13 +100,12 @@ const getSplitSummary = ({
     if (totalShares <= 0) {
       return { text: "0 total shares", tone: "danger" };
     }
-    const unitLabel = totalShares === 1 ? "share" : "shares";
     const perShare =
       amountCents > 0
         ? ` · ${formatCurrency(fromCents(amountCents) / totalShares)} / share`
         : "";
     return {
-      text: `${totalShares} ${unitLabel}${perShare}`,
+      text: `${formatCountLabel(totalShares, "share")}${perShare}`,
       tone: "info",
       mono: true,
     };

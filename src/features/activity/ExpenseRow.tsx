@@ -5,7 +5,11 @@ import { Avatar } from "../../ui/Avatar";
 import { CountPill } from "../../ui/CountPill";
 import { Button } from "../../ui/Button";
 import { Badge } from "../../ui/Badge";
-import { formatCurrency, formatDate } from "../../utils/formatters";
+import {
+  formatCountLabel,
+  formatCurrency,
+  formatDate,
+} from "../../utils/formatters";
 import { cx } from "../../utils/helpers";
 import { CATEGORIES } from "../../utils/categories";
 
@@ -103,7 +107,9 @@ export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Split breakdown ({expense.splitType})</span>
-            <span>{expense.splits.length} participants</span>
+            <span>
+              {formatCountLabel(expense.splits.length, "participant")}
+            </span>
           </div>
 
           <ul className="divide-y divide-slate-200/40 dark:divide-slate-800/40">

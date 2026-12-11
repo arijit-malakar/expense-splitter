@@ -1,3 +1,4 @@
+import { formatCountLabel } from "../utils/formatters";
 import { cx } from "../utils/helpers";
 
 const BASE_STYLES =
@@ -17,10 +18,9 @@ interface CountPillProps {
 export function CountPill({ count, label, size = "md" }: CountPillProps) {
   if (count === 0) return null;
 
-  const formattedLabel = count === 1 ? label : `${label}s`;
   return (
     <span className={cx(BASE_STYLES, SIZES[size])}>
-      {count} {formattedLabel}
+      {formatCountLabel(count, label)}
     </span>
   );
 }

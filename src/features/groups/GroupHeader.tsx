@@ -1,7 +1,7 @@
 import { useActiveGroupMeta, useModalActions } from "../../store/selectors";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
-import { formatCurrency } from "../../utils/formatters";
+import { formatCountLabel, formatCurrency } from "../../utils/formatters";
 
 export function GroupHeader() {
   const activeGroupMeta = useActiveGroupMeta();
@@ -128,7 +128,9 @@ export function GroupHeader() {
               />
             ))}
           </div>
-          <span>{activeGroupMeta.members.length} members</span>
+          <span>
+            {formatCountLabel(activeGroupMeta.members.length, "member")}
+          </span>
         </li>
       </ul>
     </header>

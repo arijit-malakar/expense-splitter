@@ -14,8 +14,9 @@ import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Avatar";
 import { QuickAddMemberChip } from "./QuickAddMemberChip";
 import {
+  MIN_GROUP_MEMBERS,
   createUniqueMemberId,
-  getKnownContacts,
+  getQuickAddContacts,
   resolveCurrentUserName,
 } from "../../utils/members";
 import { getAvatarColor } from "../../utils/avatar";
@@ -115,11 +116,11 @@ function NewGroupForm({
   );
   const rosterIds = new Set(allRosterMembers.map((m) => m.id));
 
-  const quickAddContacts = getKnownContacts(groups, currentUserId).filter(
-    (contact) =>
-      !rosterIds.has(contact.id) &&
-      !rosterNamesLower.has(contact.name.toLowerCase()),
-  );
+  const quickAddContacts = getQuickAddContacts({
+    groups,
+    currentUserId,
+    draftMembers: allRosterMembers,
+  });
 
   const rosterUsedColors = new Set(
     allRosterMembers.map((m) => getAvatarColor(m.id)),
@@ -211,7 +212,7 @@ function NewGroupForm({
       }
     }
 
-    if (!nextErrors.member && finalMembers.length < 2) {
+    if (!nextErrors.member && finalMembers.length < MIN_GROUP_MEMBERS) {
       nextErrors.member = "Add at least one other member";
     }
 
