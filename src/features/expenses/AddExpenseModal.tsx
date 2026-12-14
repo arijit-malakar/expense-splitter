@@ -19,6 +19,7 @@ import {
   formatCurrency,
   formatEditableDecimal,
   getInitialDateValue,
+  isValidDateInput,
   localDateInputToIso,
 } from "../../utils/formatters";
 import {
@@ -310,7 +311,7 @@ function ExpenseForm({
       nextErrors.amount = "Enter an amount greater than $0.00";
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!isValidDateInput(date)) {
       nextErrors.date = "Choose a valid date";
     }
 
