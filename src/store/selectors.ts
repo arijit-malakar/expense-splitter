@@ -1,6 +1,7 @@
 import { useShallow } from "zustand/shallow";
 import { useLedgerStore } from "./useLedgerStore";
 import { hasOutstandingBalances } from "../utils/calculations";
+import { getActiveFilterCount } from "./slices/uiSlice";
 
 export const useActiveGroup = () =>
   useLedgerStore((state) =>
@@ -50,5 +51,24 @@ export const useModalActions = () =>
     useShallow((state) => ({
       openModal: state.openModal,
       closeModal: state.closeModal,
+    })),
+  );
+
+export const useActivityFilterToggle = () =>
+  useLedgerStore(
+    useShallow((state) => ({
+      isOpen: state.activityFiltersOpen,
+      activeCount: getActiveFilterCount(state.activityFilters),
+      toggle: state.toggleActivityFilters,
+    })),
+  );
+
+export const useActivityFilters = () =>
+  useLedgerStore(
+    useShallow((state) => ({
+      isOpen: state.activityFiltersOpen,
+      filters: state.activityFilters,
+      toggle: state.toggleActivityFilters,
+      setFilters: state.setActivityFilters,
     })),
   );
