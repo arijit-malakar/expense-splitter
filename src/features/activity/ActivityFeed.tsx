@@ -1,14 +1,11 @@
 import { useActiveGroup } from "../../store/selectors";
 import type { Expense, Settlement } from "../../types";
+import type { ActivityItem } from "./activityFilters";
 import { Button } from "../../ui/Button";
 import { CountPill } from "../../ui/CountPill";
 import { ExpenseRow } from "./ExpenseRow";
 import { SettlementRow } from "./SettlementRow";
 import { getGroupMemberLookup } from "../../utils/members";
-
-type ActivityItem =
-  | ({ type: "expense" } & Expense)
-  | ({ type: "settlement" } & Settlement);
 
 const getActivityTimeline = (
   expenses: Expense[],
