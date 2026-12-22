@@ -43,6 +43,8 @@ const applyTheme = (theme: Theme) => {
   setDarkClass(isDark);
 };
 
+export const ACTIVITY_FILTERS_PANEL_ID = "activity-filters-panel";
+
 export const DEFAULT_ACTIVITY_FILTERS: ActivityFiltersState = {
   search: "",
   type: "all",

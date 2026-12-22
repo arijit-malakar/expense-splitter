@@ -16,14 +16,6 @@ export type ActivityItem =
   | ({ type: "expense" } & Expense)
   | ({ type: "settlement" } & Settlement);
 
-export type FilterChipKey = "search" | "type" | "member" | "category" | "date";
-
-export interface ActiveFilterChip {
-  key: FilterChipKey;
-  label: string;
-  value: string;
-}
-
 export interface FilteredTimelineResult {
   items: ActivityItem[];
   filteredExpenseCount: number;
@@ -224,7 +216,9 @@ export const filterActivityTimeline = (
   };
 };
 
-const formatDateChipValue = (filters: ActivityFiltersState): string | null => {
+export const formatDateFilterLabel = (
+  filters: ActivityFiltersState,
+): string | null => {
   if (!hasActiveDateFilter(filters)) {
     return null;
   }
@@ -238,76 +232,14 @@ const formatDateChipValue = (filters: ActivityFiltersState): string | null => {
     return `${formatDateInputLabel(filters.dateFrom)} - ${formatDateInputLabel(filters.dateTo)}`;
   }
   if (filters.dateFrom) {
-    return `From ${formatDateInputLabel(filters.dateFrom)}`;
+    return `Since ${formatDateInputLabel(filters.dateFrom)}`;
   }
   return `Until ${formatDateInputLabel(filters.dateTo)}`;
 };
 
-export const getActiveFilterChips = (
-  filters: ActivityFiltersState,
-  membersMap: Record<string, string>,
-): ActiveFilterChip[] => {
-  const chips: ActiveFilterChip[] = [];
-  const trimmedSearch = filters.search.trim();
-
-  if (trimmedSearch) {
-    chips.push({
-      key: "search",
-      label: "Search",
-      value: `"${trimmedSearch}"`,
-    });
-  }
-
-  if (filters.type !== "all") {
-    chips.push({
-      key: "type",
-      label: "Type",
-      value: filters.type === "expenses" ? "Expenses" : "Settlements",
-    });
-  }
-
-  if (filters.memberId) {
-    chips.push({
-      key: "member",
-      label: "Member",
-      value: membersMap[filters.memberId] ?? "Unknown",
-    });
-  }
-
-  if (filters.category && filters.type !== "settlements") {
-    chips.push({
-      key: "category",
-      label: "Category",
-      value: CATEGORIES[filters.category].label,
-    });
-  }
-
-  const dateValue = formatDateChipValue(filters);
-  if (dateValue) {
-    chips.push({
-      key: "date",
-      label: "Date",
-      value: dateValue,
-    });
-  }
-
-  return chips;
-};
-
-export const removeFilterChip = (
-  filters: ActivityFiltersState,
-  key: FilterChipKey,
-): ActivityFiltersState => {
-  switch (key) {
-    case "search":
-      return { ...filters, search: "" };
-    case "type":
-      return { ...filters, type: "all" };
-    case "member":
-      return { ...filters, memberId: "" };
-    case "category":
-      return { ...filters, category: "" };
-    case "date":
-      return { ...filters, datePreset: "all", dateFrom: "", dateTo: "" };
-  }
+export const getMoreFiltersCount = (filters: ActivityFiltersState): number => {
+  let count = 0;
+  if (filters.category && filters.type !== "settlements") count += 1;
+  if (hasActiveDateFilter(filters)) count += 1;
+  return count;
 };

@@ -1,5 +1,9 @@
-import { useActiveGroup, useModalActions } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import {
+  useActiveGroup,
+  useActivityFilterToggle,
+  useModalActions,
+} from "../../store/selectors";
 import { Button } from "../../ui/Button";
 import {
   getUserBalanceSummary,
@@ -15,6 +19,7 @@ import {
   getBalanceTone,
   type BalanceTone,
 } from "../../utils/formatters";
+import { ACTIVITY_FILTERS_PANEL_ID } from "../../store/slices/uiSlice";
 
 const TONE_CONFIG: Record<
   BalanceTone,
@@ -49,9 +54,16 @@ export function BalanceSummaryCard() {
   const activeGroup = useActiveGroup();
   const currentUserId = useLedgerStore((state) => state.currentUserId);
   const { openModal } = useModalActions();
+  const {
+    isOpen: isFiltersOpen,
+    activeCount: activeFilterCount,
+    toggle: toggleActivityFilters,
+  } = useActivityFilterToggle();
 
   if (!activeGroup) return null;
 
+  const hasActivity =
+    activeGroup.expenses.length + activeGroup.settlements.length > 0;
   const canSettle = hasOutstandingBalances(activeGroup);
   const { netBalance, totalPaid, totalShare } = getUserBalanceSummary(
     activeGroup,
@@ -143,7 +155,23 @@ export function BalanceSummaryCard() {
         <Button
           variant="secondary"
           size="icon-lg"
-          aria-label="Filter transactions"
+          className={cx(
+            "relative",
+            hasActivity &&
+              (isFiltersOpen || activeFilterCount > 0) &&
+              "ring-2 ring-blue-500/30 dark:ring-blue-400/30",
+          )}
+          disabled={!hasActivity}
+          aria-label={
+            hasActivity && activeFilterCount > 0
+              ? `Filter transactions (${activeFilterCount} active)`
+              : "Filter transactions"
+          }
+          aria-expanded={hasActivity ? isFiltersOpen : false}
+          aria-controls={
+            hasActivity && isFiltersOpen ? ACTIVITY_FILTERS_PANEL_ID : undefined
+          }
+          onClick={toggleActivityFilters}
         >
           <svg
             className="size-5"
@@ -158,6 +186,11 @@ export function BalanceSummaryCard() {
               strokeLinecap="round"
             />
           </svg>
+          {hasActivity && activeFilterCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-slate-900 px-1 py-0.5 font-mono text-[10px] leading-none text-white ring-2 ring-slate-50 dark:bg-white dark:text-slate-900 dark:ring-[#060a17]">
+              {activeFilterCount}
+            </span>
+          )}
         </Button>
       </div>
     </section>
