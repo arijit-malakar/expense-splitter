@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type ToggleEvent,
 } from "react";
+import { observePopoverPosition, positionPopover } from "../utils/popover";
 import { cx } from "../utils/helpers";
 
 export interface DropdownOption<T extends string = string> {
@@ -34,46 +35,6 @@ interface DropdownProps<T extends string = string> {
     isOpen: boolean,
   ) => ReactNode;
 }
-
-const positionDropdownMenu = (
-  trigger: HTMLButtonElement | null,
-  menu: HTMLUListElement | null,
-  menuMinWidth?: number,
-) => {
-  if (!trigger || !menu) return;
-
-  const triggerRect = trigger.getBoundingClientRect();
-  const minW = Math.max(triggerRect.width, menuMinWidth ?? 0);
-  menu.style.minWidth = `${minW}px`;
-
-  const menuRect = menu.getBoundingClientRect();
-  const vv = window.visualViewport;
-  const vpLeft = vv ? vv.offsetLeft : 0;
-  const vpTop = vv ? vv.offsetTop : 0;
-  const vpRight = vpLeft + (vv ? vv.width : window.innerWidth);
-  const vpBottom = vpTop + (vv ? vv.height : window.innerHeight);
-
-  const gap = 6;
-  const edgePadding = 8;
-  const minTop = vpTop + edgePadding;
-  const maxTop = Math.max(minTop, vpBottom - menuRect.height - edgePadding);
-
-  const spaceBelow = vpBottom - triggerRect.bottom - gap - edgePadding;
-  const spaceAbove = triggerRect.top - vpTop - gap - edgePadding;
-  const openAbove = spaceBelow < menuRect.height && spaceAbove > spaceBelow;
-
-  const top = openAbove
-    ? Math.max(minTop, triggerRect.top - menuRect.height - gap)
-    : Math.min(Math.max(minTop, triggerRect.bottom + gap), maxTop);
-
-  const renderedWidth = Math.max(minW, menuRect.width);
-  const minLeft = vpLeft + edgePadding;
-  const maxLeft = Math.max(minLeft, vpRight - renderedWidth - edgePadding);
-  const left = Math.min(Math.max(minLeft, triggerRect.left), maxLeft);
-
-  menu.style.top = `${top}px`;
-  menu.style.left = `${left}px`;
-};
 
 export function Dropdown<T extends string = string>({
   options,
@@ -118,21 +79,11 @@ export function Dropdown<T extends string = string>({
       return;
     }
 
-    const handleViewportChange = () =>
-      positionDropdownMenu(triggerRef.current, menuRef.current, menuMinWidth);
-    const vv = window.visualViewport;
-
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
-    vv?.addEventListener("resize", handleViewportChange);
-    vv?.addEventListener("scroll", handleViewportChange);
-
-    return () => {
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
-      vv?.removeEventListener("resize", handleViewportChange);
-      vv?.removeEventListener("scroll", handleViewportChange);
-    };
+    return observePopoverPosition(
+      triggerRef.current,
+      menuRef.current,
+      menuMinWidth,
+    );
   }, [isOpen, disabled, menuMinWidth]);
 
   const scrollOptionIntoView = (index: number) => {
@@ -146,7 +97,7 @@ export function Dropdown<T extends string = string>({
     const nextIndex = initialIndex ?? (selectedIndex >= 0 ? selectedIndex : 0);
     setActiveIndex(nextIndex);
     menuRef.current?.showPopover();
-    positionDropdownMenu(triggerRef.current, menuRef.current, menuMinWidth);
+    positionPopover(triggerRef.current, menuRef.current, menuMinWidth);
     scrollOptionIntoView(nextIndex);
     menuRef.current?.focus({ preventScroll: true });
   };
