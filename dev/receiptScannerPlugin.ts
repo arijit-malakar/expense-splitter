@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
+const PER_ATTEMPT_TIMEOUT_MS = 15_000;
+const getGeminiEndpoint = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -204,54 +206,107 @@ export function receiptScannerDevPlugin(apiKey: string): Plugin {
           },
         };
 
-        try {
-          const upstream = await fetch(GEMINI_ENDPOINT, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey,
-            },
-            body: JSON.stringify(geminiBody),
-          });
-
-          const upstreamJson = (await upstream.json()) as {
-            candidates?: Array<{
-              content?: { parts?: Array<{ text?: string }> };
-            }>;
-            error?: { message?: string };
-          };
-
-          if (!upstream.ok) {
-            const status = upstream.status === 429 ? 429 : 502;
-            const message =
-              upstream.status === 429
-                ? "Scanner rate limit reached. Try again shortly."
-                : upstreamJson.error?.message ||
-                  "Receipt scan failed upstream.";
-            sendJson(res, status, { error: message });
-            return;
+        const clientAbort = new AbortController();
+        res.on("close", () => {
+          if (!res.writableEnded) {
+            clientAbort.abort();
           }
+        });
 
-          const rawText =
-            upstreamJson.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!rawText) {
-            sendJson(res, 502, { error: "Model returned an empty response." });
+        for (let i = 0; i < GEMINI_MODELS.length; i += 1) {
+          if (clientAbort.signal.aborted) return;
+
+          const model = GEMINI_MODELS[i];
+          const hasFallback = i < GEMINI_MODELS.length - 1;
+          const attemptSignal = AbortSignal.any([
+            clientAbort.signal,
+            AbortSignal.timeout(PER_ATTEMPT_TIMEOUT_MS),
+          ]);
+
+          try {
+            const upstream = await fetch(getGeminiEndpoint(model), {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": apiKey,
+              },
+              body: JSON.stringify(geminiBody),
+              signal: attemptSignal,
+            });
+
+            const upstreamJson = (await upstream.json().catch(() => null)) as {
+              candidates?: Array<{
+                content?: { parts?: Array<{ text?: string }> };
+              }>;
+              error?: { message?: string };
+            } | null;
+
+            if (!upstream.ok) {
+              if (upstream.status === 503 && hasFallback) {
+                console.warn(
+                  `[receipt-scanner] ${model} returned 503; falling back to ${GEMINI_MODELS[i + 1]}`,
+                );
+                continue;
+              }
+
+              if (upstream.status === 429) {
+                sendJson(res, 429, {
+                  error: "Scanner rate limit reached. Try again shortly.",
+                });
+                return;
+              }
+
+              if (upstream.status === 503) {
+                sendJson(res, 503, {
+                  error:
+                    "Receipt scanner is temporarily busy. Please try again in a moment.",
+                });
+                return;
+              }
+
+              sendJson(res, 502, {
+                error:
+                  upstreamJson?.error?.message ||
+                  "Receipt scan failed upstream.",
+              });
+              return;
+            }
+
+            const rawText =
+              upstreamJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) {
+              sendJson(res, 502, {
+                error: "Model returned an empty response.",
+              });
+              return;
+            }
+
+            const normalized = normalizeReceiptResponse(JSON.parse(rawText));
+            if (!normalized) {
+              sendJson(res, 502, {
+                error: "Model returned an unexpected schema.",
+              });
+              return;
+            }
+
+            sendJson(res, 200, normalized);
             return;
-          }
+          } catch (error) {
+            if (clientAbort.signal.aborted) return;
 
-          const normalized = normalizeReceiptResponse(JSON.parse(rawText));
-          if (!normalized) {
+            if (error instanceof Error && error.name === "TimeoutError") {
+              sendJson(res, 504, {
+                error:
+                  "Receipt scan timed out. Please try again or enter details manually.",
+              });
+              return;
+            }
+
             sendJson(res, 502, {
-              error: "Model returned an unexpected schema.",
+              error: "Failed to reach receipt scanner service.",
             });
             return;
           }
-
-          sendJson(res, 200, normalized);
-        } catch {
-          sendJson(res, 502, {
-            error: "Failed to reach receipt scanner service.",
-          });
         }
       });
     },
