@@ -223,6 +223,7 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       onCancel={(e) => {
+        if (e.target !== dialogRef.current) return;
         e.preventDefault();
         onClose();
       }}
