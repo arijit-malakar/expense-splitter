@@ -71,7 +71,7 @@ const blobToBase64 = (blob: Blob): Promise<string> =>
     reader.onload = () => {
       if (typeof reader.result !== "string") {
         reject(
-          new ReceiptScanError("REQUEST_FAILED", "Count not read file data."),
+          new ReceiptScanError("REQUEST_FAILED", "Could not read file data."),
         );
         return;
       }

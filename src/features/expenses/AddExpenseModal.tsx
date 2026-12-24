@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { Expense, ExpenseCategory, Group, SplitType } from "../../types";
+import type { ReceiptDraft } from "../../utils/receiptScanner";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { useActiveGroup } from "../../store/selectors";
 import { Dropdown, type DropdownOption } from "../../ui/Dropdown";
@@ -8,6 +9,7 @@ import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { SplitAllocation } from "./SplitAllocation";
+import { ReceiptScanner } from "./ReceiptScanner";
 import {
   CATEGORIES,
   CATEGORY_LIST,
@@ -283,6 +285,31 @@ function ExpenseForm({
     setIsCategoryManual(true);
   };
 
+  const handleReceiptScanSuccess = (draft: ReceiptDraft) => {
+    if (draft.description) {
+      setDescription(draft.description);
+      clearError("description");
+    }
+
+    if (draft.amount !== null && draft.amount > 0) {
+      setAmountDraft(draft.amount.toFixed(2));
+      clearError("amount");
+      clearError("splits");
+    }
+
+    if (draft.date && isValidDateInput(draft.date)) {
+      setDate(draft.date);
+      clearError("date");
+    }
+
+    if (draft.category) {
+      setCategory(draft.category);
+      setIsCategoryManual(true);
+    } else if (draft.description && !isCategoryManual) {
+      setCategory(inferExpenseCategory(draft.description));
+    }
+  };
+
   const toggleEqualMember = (memberId: string) => {
     clearError("splits");
     setIncludedMemberIds((prev) =>
@@ -370,6 +397,10 @@ function ExpenseForm({
 
   return (
     <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
+      {!initialExpense && (
+        <ReceiptScanner onScanSuccess={handleReceiptScanSuccess} />
+      )}
+
       <Input
         ref={descriptionRef}
         label="Description"

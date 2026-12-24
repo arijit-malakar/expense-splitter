@@ -25,8 +25,23 @@ const formatShortDate = (date: Date): string =>
     year: "numeric",
   });
 
+const parseLocalDateInput = (dateStr: string): Date | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+};
+
 export const isValidDateInput = (dateStr: string): boolean =>
-  /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  parseLocalDateInput(dateStr) !== null;
 
 export const formatDate = (isoDate: string): string => {
   const date = new Date(isoDate);
@@ -51,18 +66,8 @@ export const getInitialDateValue = (isoDate?: string): string =>
   toLocalDateInputValue(new Date());
 
 export const formatDateInputLabel = (dateStr: string): string => {
-  if (!isValidDateInput(dateStr)) return dateStr;
-  const [year, month, day] = dateStr.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
-    return dateStr;
-  }
-  return formatShortDate(date);
+  const date = parseLocalDateInput(dateStr);
+  return date ? formatShortDate(date) : dateStr;
 };
 
 export const localDateInputToIso = (dateStr: string, referenceIso?: string) => {
