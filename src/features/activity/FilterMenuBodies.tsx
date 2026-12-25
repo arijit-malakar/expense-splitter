@@ -1,25 +1,19 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import type { ActivityFiltersState, DatePreset } from "../../store/types";
 import type { ExpenseCategory } from "../../types";
+import type { DropdownOption } from "../../ui/Dropdown";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
 import { CATEGORY_LIST } from "../../utils/categories";
 import { DATE_PRESET_OPTIONS, getDateRangeForPreset } from "./activityFilters";
 import { cx } from "../../utils/helpers";
 
-export interface MenuOption<T extends string = string> {
-  value: T;
-  label: string;
-  icon?: ReactNode;
-  badge?: string;
-}
-
 export function OptionList<T extends string = string>({
   options,
   value,
   onSelect,
 }: {
-  options: readonly MenuOption<T>[];
+  options: readonly DropdownOption<T>[];
   value: T | null;
   onSelect: (value: T) => void;
 }) {

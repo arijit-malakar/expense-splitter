@@ -11,6 +11,7 @@ import type {
   DatePreset,
 } from "../../store/types";
 import type { ExpenseCategory, Group } from "../../types";
+import type { DropdownOption } from "../../ui/Dropdown";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { FilterMenu } from "./FilterMenu";
@@ -18,7 +19,6 @@ import {
   DesktopDateMenuBody,
   MoreFiltersMenuBody,
   OptionList,
-  type MenuOption,
 } from "./FilterMenuBodies";
 import { Input } from "../../ui/Input";
 import {
@@ -26,8 +26,9 @@ import {
   getMoreFiltersCount,
   TYPE_FILTER_OPTIONS,
 } from "./activityFilters";
-import { CATEGORY_LIST } from "../../utils/categories";
+import { CATEGORY_OPTIONS } from "../../utils/categories";
 import {
+  buildMemberOptions,
   getReferencedFormerMembers,
   getReferencedMemberIds,
 } from "../../utils/members";
@@ -104,30 +105,22 @@ export function ActivityFiltersPanel({
   const referencedIds = getReferencedMemberIds(group);
   const formerMembers = getReferencedFormerMembers(group, referencedIds);
 
-  const memberOptions: MenuOption[] = [
+  const memberOptions: DropdownOption[] = [
     { value: "", label: "All members" },
-    ...group.members.map((member) => ({
-      value: member.id,
-      label: member.name,
-      badge: member.id === currentUserId ? "(You)" : undefined,
-      icon: <Avatar name={member.name} seed={member.id} size="sm" />,
-    })),
-    ...formerMembers.map((member) => ({
-      value: member.id,
-      label: member.name,
-      badge: "(Former)",
-      icon: <Avatar name={member.name} seed={member.id} size="sm" />,
-    })),
+    ...buildMemberOptions({
+      members: [...group.members, ...formerMembers],
+      currentUserId,
+      formerMemberIds: new Set(formerMembers.map((m) => m.id)),
+      renderIcon: (member) => (
+        <Avatar name={member.name} seed={member.id} size="sm" />
+      ),
+    }),
   ];
 
   const isSettlementsOnly = filters.type === "settlements";
-  const categoryOptions: MenuOption<ExpenseCategory | "">[] = [
+  const categoryOptions: DropdownOption<ExpenseCategory | "">[] = [
     { value: "", label: "All categories" },
-    ...CATEGORY_LIST.map((cat) => ({
-      value: cat.id,
-      label: cat.label,
-      icon: cat.icon,
-    })),
+    ...CATEGORY_OPTIONS,
   ];
 
   const selectedType = TYPE_FILTER_OPTIONS.find(

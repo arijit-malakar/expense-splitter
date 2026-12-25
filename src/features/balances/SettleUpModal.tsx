@@ -5,10 +5,14 @@ import { useLedgerStore } from "../../store/useLedgerStore";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
-import { Dropdown, type DropdownOption } from "../../ui/Dropdown";
+import { Dropdown } from "../../ui/Dropdown";
 import { Input } from "../../ui/Input";
 import { getGroupNetBalances, simplifyDebts } from "../../utils/calculations";
-import { getReferencedFormerMembers } from "../../utils/members";
+import {
+  buildMemberOptions,
+  getReferencedFormerMembers,
+} from "../../utils/members";
+import { STATUS_TONES, type StatusTone } from "../../utils/statusStyles";
 import {
   formatCurrency,
   getInitialDateValue,
@@ -35,16 +39,9 @@ interface FormErrors {
   date?: string;
 }
 
-const STATUS_TONES = {
-  neutral: "text-slate-500 dark:text-slate-400",
-  info: "text-slate-600 dark:text-slate-300",
-  success: "font-medium text-emerald-600 dark:text-emerald-400",
-  warning: "text-amber-600 dark:text-amber-400",
-} as const;
-
 interface StatusMessage {
   text: string;
-  tone: keyof typeof STATUS_TONES;
+  tone: Exclude<StatusTone, "danger">;
 }
 
 const prioritizeDebts = (
@@ -231,23 +228,16 @@ function SettleUpForm({
     effectiveGroup.members.map((m) => [m.id, m.name]),
   );
 
-  const memberOptions: DropdownOption[] = effectiveGroup.members.map(
-    (member) => {
-      const balanceCents = toCents(netBalances[member.id] ?? 0);
-      return {
-        value: member.id,
-        label: member.name,
-        badge:
-          member.id === currentUserId
-            ? "(You)"
-            : formerMemberIds.has(member.id)
-              ? "(Former)"
-              : undefined,
-        description: formatMemberBalanceDescription(balanceCents),
-        icon: <Avatar name={member.name} seed={member.id} size="sm" />,
-      };
-    },
-  );
+  const memberOptions = buildMemberOptions({
+    members: effectiveGroup.members,
+    currentUserId,
+    formerMemberIds,
+    renderIcon: (member) => (
+      <Avatar name={member.name} seed={member.id} size="sm" />
+    ),
+    getDescription: (member) =>
+      formatMemberBalanceDescription(toCents(netBalances[member.id] ?? 0)),
+  });
 
   const amountCents = parseCurrencyCents(amountDraft);
   const pairSuggestedDebt = prioritizedDebts.find(

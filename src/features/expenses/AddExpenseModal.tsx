@@ -3,7 +3,7 @@ import type { Expense, ExpenseCategory, Group, SplitType } from "../../types";
 import type { ReceiptDraft } from "../../utils/receiptScanner";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { useActiveGroup } from "../../store/selectors";
-import { Dropdown, type DropdownOption } from "../../ui/Dropdown";
+import { Dropdown } from "../../ui/Dropdown";
 import { Avatar } from "../../ui/Avatar";
 import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
@@ -12,11 +12,14 @@ import { SplitAllocation } from "./SplitAllocation";
 import { ReceiptScanner } from "./ReceiptScanner";
 import {
   CATEGORIES,
-  CATEGORY_LIST,
+  CATEGORY_OPTIONS,
   inferExpenseCategory,
 } from "../../utils/categories";
 import { calculateSplits } from "../../utils/calculations";
-import { getReferencedFormerMembers } from "../../utils/members";
+import {
+  buildMemberOptions,
+  getReferencedFormerMembers,
+} from "../../utils/members";
 import {
   formatCurrency,
   formatEditableDecimal,
@@ -33,13 +36,6 @@ import {
   sanitizeDecimalInput,
   toBasisPoints,
 } from "../../utils/helpers";
-
-const CATEGORY_OPTIONS: readonly DropdownOption<ExpenseCategory>[] =
-  CATEGORY_LIST.map((cat) => ({
-    value: cat.id,
-    label: cat.label,
-    icon: cat.icon,
-  }));
 
 const FULL_PERCENT_BPS = toBasisPoints(100);
 
@@ -199,19 +195,14 @@ function ExpenseForm({
   const amountRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
 
-  const payerOptions: DropdownOption[] = effectiveGroup.members.map(
-    (member) => ({
-      value: member.id,
-      label: member.name,
-      badge:
-        member.id === currentUserId
-          ? "(You)"
-          : formerMemberIds.has(member.id)
-            ? "(Former)"
-            : undefined,
-      icon: <Avatar name={member.name} seed={member.id} size="sm" />,
-    }),
-  );
+  const payerOptions = buildMemberOptions({
+    members: effectiveGroup.members,
+    currentUserId,
+    formerMemberIds,
+    renderIcon: (member) => (
+      <Avatar name={member.name} seed={member.id} size="sm" />
+    ),
+  });
 
   const amountCents = parseCurrencyCents(amountDraft);
   const totalAmount = fromCents(amountCents);

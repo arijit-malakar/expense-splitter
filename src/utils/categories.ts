@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ExpenseCategory } from "../types";
+import type { DropdownOption } from "../ui/Dropdown";
 
 export interface CategoryMeta {
   id: ExpenseCategory;
@@ -224,6 +225,13 @@ export const CATEGORIES: Record<ExpenseCategory, CategoryMeta> = {
 };
 
 export const CATEGORY_LIST: readonly CategoryMeta[] = Object.values(CATEGORIES);
+
+export const CATEGORY_OPTIONS: readonly DropdownOption<ExpenseCategory>[] =
+  CATEGORY_LIST.map((cat) => ({
+    value: cat.id,
+    label: cat.label,
+    icon: cat.icon,
+  }));
 
 interface CompiledKeywordMatcher {
   category: ExpenseCategory;

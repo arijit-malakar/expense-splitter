@@ -3,6 +3,7 @@ import type { Member, SplitType } from "../../types";
 import { Avatar } from "../../ui/Avatar";
 import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
+import { STATUS_TONES, type StatusTone } from "../../utils/statusStyles";
 import {
   formatCountLabel,
   formatCurrency,
@@ -24,14 +25,6 @@ const SPLIT_MODES: readonly { value: SplitType; label: string }[] = [
   { value: "percentages", label: "%" },
 ];
 
-const SUMMARY_TONES = {
-  neutral: "text-slate-500 dark:text-slate-400",
-  info: "text-slate-600 dark:text-slate-300",
-  success: "font-medium text-emerald-600 dark:text-emerald-400",
-  warning: "text-amber-600 dark:text-amber-400",
-  danger: "text-rose-600 dark:text-rose-400",
-} as const;
-
 const sanitizeIntegerInput = (raw: string): string => raw.replace(/\D/g, "");
 
 interface SplitSummaryInput {
@@ -45,7 +38,7 @@ interface SplitSummaryInput {
 
 interface SplitSummary {
   text: string;
-  tone: keyof typeof SUMMARY_TONES;
+  tone: StatusTone;
   mono?: boolean;
 }
 
@@ -302,7 +295,7 @@ export function SplitAllocation({
           className={cx(
             "text-xs",
             splitSummary.mono && "font-mono",
-            SUMMARY_TONES[splitSummary.tone],
+            STATUS_TONES[splitSummary.tone],
           )}
         >
           {splitSummary.text}

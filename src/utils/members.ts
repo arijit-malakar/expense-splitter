@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import type { Group, Member } from "../types";
 import { AVATAR_PALETTE, getAvatarColor } from "./avatar";
+import type { DropdownOption } from "../ui/Dropdown";
 
 export const MIN_GROUP_MEMBERS = 2;
 
@@ -139,3 +141,31 @@ export const getReferencedFormerMembers = (
     (former) => referencedIds.has(former.id) && !activeIds.has(former.id),
   );
 };
+
+interface BuildMemberOptionsInput {
+  members: readonly Member[];
+  currentUserId: string;
+  formerMemberIds?: ReadonlySet<string>;
+  renderIcon?: (member: Member) => ReactNode;
+  getDescription?: (member: Member) => string | undefined;
+}
+
+export const buildMemberOptions = ({
+  members,
+  currentUserId,
+  formerMemberIds,
+  renderIcon,
+  getDescription,
+}: BuildMemberOptionsInput): DropdownOption[] =>
+  members.map((member) => ({
+    value: member.id,
+    label: member.name,
+    badge:
+      member.id === currentUserId
+        ? "(You)"
+        : formerMemberIds?.has(member.id)
+          ? "(Former)"
+          : undefined,
+    description: getDescription?.(member),
+    icon: renderIcon?.(member),
+  }));
