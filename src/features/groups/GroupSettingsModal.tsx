@@ -782,12 +782,29 @@ export function GroupSettingsModal() {
   const handleRequestDelete = (hasUnsettledBalances: boolean) => {
     if (!activeGroup) return;
     const unsettledNote = hasUnsettledBalances
-      ? " This group still has outstanding balances."
+      ? "This group still has outstanding balances."
       : "";
 
     openConfirm({
       title: "Delete group",
-      message: `Are you sure you want to permanently delete "${activeGroup.name}" and its ${formatCountLabel(activeGroup.expenses.length, "expense")} and ${formatCountLabel(activeGroup.settlements.length, "settlement")}?${unsettledNote} This action cannot be undone.`,
+      message: (
+        <>
+          Are you sure you want to permanently delete{" "}
+          <strong className="text-slate-900 dark:text-slate-100">
+            {activeGroup.name}
+          </strong>{" "}
+          and its{" "}
+          <strong className="text-slate-900 dark:text-slate-100">
+            {formatCountLabel(activeGroup.expenses.length, "expense")}
+          </strong>{" "}
+          and{" "}
+          <strong className="text-slate-900 dark:text-slate-100">
+            {formatCountLabel(activeGroup.settlements.length, "settlement")}
+          </strong>
+          ?
+        </>
+      ),
+      note: `${unsettledNote} This action cannot be undone.`,
       confirmLabel: "Delete group",
       variant: "danger",
       onConfirm: () => {

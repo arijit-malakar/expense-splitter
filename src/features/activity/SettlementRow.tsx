@@ -119,7 +119,24 @@ export function SettlementRow({
               onClick={() =>
                 openConfirm({
                   title: "Delete settlement",
-                  message: `Are you sure you want to delete the payment of ${formatCurrency(settlement.amount)} from ${payerName} to ${receiverName}?`,
+                  message: (
+                    <>
+                      Delete the{" "}
+                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        {formatCurrency(settlement.amount)}
+                      </span>{" "}
+                      payment from{" "}
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {payerName}
+                      </strong>{" "}
+                      to{" "}
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {receiverName}
+                      </strong>
+                      ?
+                    </>
+                  ),
+                  note: "Member balances will recalculate immediately.",
                   confirmLabel: "Delete",
                   variant: "danger",
                   onConfirm: () => deleteSettlement(groupId, settlement.id),

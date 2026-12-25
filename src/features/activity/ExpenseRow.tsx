@@ -159,7 +159,19 @@ export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
               onClick={() =>
                 openConfirm({
                   title: "Delete expense",
-                  message: `Are you sure you want to delete "${expense.description}" (${formatCurrency(expense.amount)})? Member balances will recalculate immediately.`,
+                  message: (
+                    <>
+                      Are you sure you want to delete{" "}
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {expense.description}
+                      </strong>{" "}
+                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        {formatCurrency(expense.amount)}
+                      </span>
+                      ?
+                    </>
+                  ),
+                  note: "Member balances will recalculate immediately.",
                   confirmLabel: "Delete",
                   variant: "danger",
                   onConfirm: () => deleteExpense(groupId, expense.id),

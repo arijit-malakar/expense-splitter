@@ -65,6 +65,7 @@ export default function App() {
         onClose={closeConfirm}
         title={confirmDialog?.title ?? ""}
         message={confirmDialog?.message ?? ""}
+        note={confirmDialog?.note}
         confirmLabel={confirmDialog?.confirmLabel}
         cancelLabel={confirmDialog?.cancelLabel}
         variant={confirmDialog?.variant}
