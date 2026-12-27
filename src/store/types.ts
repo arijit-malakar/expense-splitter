@@ -22,7 +22,8 @@ export type ModalState =
     }
   | { type: "new-group" }
   | { type: "settings" }
-  | { type: "group-switcher" };
+  | { type: "group-switcher" }
+  | { type: "auth" };
 
 export type ConfirmDialogState = Omit<ConfirmDialogProps, "isOpen" | "onClose">;
 

@@ -10,6 +10,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
 import { ThemeSwitcher } from "../../ui/ThemeSwitcher";
 import { getMemberNetBalance } from "../../utils/calculations";
+import { AccountCard } from "../auth/AccountCard";
 
 export function MobileGroupSwitcher() {
   const { groups, activeGroupId, setActiveGroupId, currentUserId } =
@@ -75,6 +76,8 @@ export function MobileGroupSwitcher() {
             </span>
             <ThemeSwitcher theme={theme} onChange={setTheme} />
           </div>
+
+          <AccountCard onNavigate={closeModal} />
         </div>
       }
     >

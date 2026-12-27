@@ -147,6 +147,75 @@ export type Database = {
           },
         ]
       }
+      group_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          created_by: string
+          expires_at: string
+          group_id: string
+          id: string
+          member_id: string | null
+          revoked_at: string | null
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by: string
+          expires_at?: string
+          group_id: string
+          id?: string
+          member_id?: string | null
+          revoked_at?: string | null
+          token?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          group_id?: string
+          id?: string
+          member_id?: string | null
+          revoked_at?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_invites_accepted_by_fkey"
+            columns: ["accepted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_invites_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_invites_member_same_group_fkey"
+            columns: ["group_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["group_id", "id"]
+          },
+        ]
+      }
       group_members: {
         Row: {
           avatar_seed: string | null
@@ -384,6 +453,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_group_invite: { Args: { p_token: string }; Returns: string }
+      create_group_invite: {
+        Args: { p_group_id: string; p_member_id?: string }
+        Returns: {
+          expires_at: string
+          id: string
+          token: string
+        }[]
+      }
       create_group_with_members: {
         Args: {
           p_creator_display_name?: string
@@ -392,6 +470,14 @@ export type Database = {
           p_other_members?: Json
         }
         Returns: string
+      }
+      preview_group_invite: {
+        Args: { p_token: string }
+        Returns: {
+          expires_at: string
+          group_name: string
+          member_name: string
+        }[]
       }
       remove_group_member: {
         Args: { p_group_id: string; p_member_id: string }

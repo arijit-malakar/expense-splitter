@@ -14,11 +14,11 @@ export const supabase: SupabaseClient<Database> | null =
     ? createClient<Database>(supabaseUrl, supabasePublishableKey)
     : null;
 
-export function requireSupabase(): SupabaseClient<Database> {
+export const requireSupabase = (): SupabaseClient<Database> => {
   if (!supabase) {
     throw new Error(
       "Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.",
     );
   }
   return supabase;
-}
+};

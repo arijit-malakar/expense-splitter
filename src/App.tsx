@@ -11,6 +11,8 @@ import { AddExpenseModal } from "./features/expenses/AddExpenseModal";
 import { SettleUpModal } from "./features/balances/SettleUpModal";
 import { NewGroupModal } from "./features/groups/NewGroupModal";
 import { GroupSettingsModal } from "./features/groups/GroupSettingsModal";
+import { AcceptInviteModal } from "./features/groups/AcceptInviteModal";
+import { AuthModal } from "./features/auth/AuthModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { Button } from "./ui/Button";
 
@@ -59,6 +61,8 @@ export default function App() {
       <SettleUpModal />
       <NewGroupModal />
       <GroupSettingsModal />
+      <AcceptInviteModal />
+      <AuthModal />
 
       <ConfirmDialog
         isOpen={confirmDialog !== null}

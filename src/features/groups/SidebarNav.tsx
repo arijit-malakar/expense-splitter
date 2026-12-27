@@ -6,6 +6,7 @@ import {
 import { Logo } from "../../ui/Logo";
 import { ThemeSwitcher } from "../../ui/ThemeSwitcher";
 import { getMemberNetBalance } from "../../utils/calculations";
+import { AccountCard } from "../auth/AccountCard";
 import { GroupListItem } from "./GroupListItem";
 
 export function SidebarNav() {
@@ -88,6 +89,8 @@ export function SidebarNav() {
           </span>
           <ThemeSwitcher theme={theme} onChange={setTheme} />
         </div>
+
+        <AccountCard />
       </footer>
     </aside>
   );
