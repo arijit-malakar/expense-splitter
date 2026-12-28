@@ -4,6 +4,7 @@ import { AVATAR_PALETTE, getAvatarColor } from "./avatar";
 import type { DropdownOption } from "../ui/Dropdown";
 
 export const MIN_GROUP_MEMBERS = 2;
+export const GUEST_USER_ID = "m-alex";
 
 const createRawMemberId = () =>
   `m-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
@@ -35,6 +36,9 @@ export const createUniqueMemberId = (
     baseId
   );
 };
+
+export const getCurrentUserId = (group: Group): string =>
+  group.currentMemberId ?? GUEST_USER_ID;
 
 export const resolveCurrentUserName = (
   groups: Group[],

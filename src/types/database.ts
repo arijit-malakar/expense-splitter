@@ -483,6 +483,17 @@ export type Database = {
         Args: { p_group_id: string; p_member_id: string }
         Returns: undefined
       }
+      update_group_settings: {
+        Args: {
+          p_description?: string
+          p_group_id: string
+          p_name: string
+          p_new_members?: Json
+          p_remove_member_ids?: string[]
+          p_restore_member_ids?: string[]
+        }
+        Returns: undefined
+      }
       upsert_expense_with_splits: {
         Args: {
           p_amount_cents: number

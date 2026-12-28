@@ -1,6 +1,8 @@
 export interface Member {
   id: string;
   name: string;
+  userId?: string | null;
+  avatarSeed?: string;
 }
 
 export type SplitType = "equal" | "exact" | "shares" | "percentages";
@@ -43,6 +45,7 @@ export interface Group {
   id: string;
   name: string;
   description?: string;
+  currentMemberId?: string;
   members: Member[];
   formerMembers?: Member[];
   expenses: Expense[];
