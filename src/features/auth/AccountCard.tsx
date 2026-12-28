@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { getAuthErrorMessage } from "../../services/auth";
-import { useModalActions } from "../../store/selectors";
+import { useAuthState, useModalActions } from "../../store/selectors";
+import { useProfileQuery } from "./useProfileQuery";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { cx } from "../../utils/helpers";
 import { STATUS_TONES } from "../../utils/statusStyles";
-import { useAuth } from "./authContext";
 
 interface AccountCardProps {
   onNavigate?: () => void;
 }
 
 export function AccountCard({ onNavigate }: AccountCardProps) {
-  const { user, profile, isLoading, isConfigured, signOut } = useAuth();
+  const { user, isLoading, isConfigured, signOut } = useAuthState();
+  const { data: profile } = useProfileQuery(user?.id);
   const { openModal } = useModalActions();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);

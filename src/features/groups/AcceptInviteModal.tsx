@@ -5,14 +5,13 @@ import {
   previewGroupInvite,
   type GroupInvitePreview,
 } from "../../services/invites";
-import { useModalActions } from "../../store/selectors";
+import { useAuthState, useModalActions } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { formatDate } from "../../utils/formatters";
 import { cx } from "../../utils/helpers";
 import { STATUS_TONES } from "../../utils/statusStyles";
-import { useAuth } from "../auth/authContext";
 
 const readInviteTokenFromUrl = (): string | null => {
   if (typeof window === "undefined") return null;
@@ -29,7 +28,7 @@ const clearInviteTokenFromUrl = () => {
 };
 
 export function AcceptInviteModal() {
-  const { user, isLoading: isAuthLoading, isConfigured } = useAuth();
+  const { user, isLoading: isAuthLoading, isConfigured } = useAuthState();
   const { openModal } = useModalActions();
   const isAuthModalOpen = useLedgerStore(
     (state) => state.activeModal?.type === "auth",

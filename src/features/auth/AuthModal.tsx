@@ -11,7 +11,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Input } from "../../ui/Input";
 import { cx } from "../../utils/helpers";
 import { STATUS_TONES } from "../../utils/statusStyles";
-import { useAuth } from "./authContext";
+import { isSupabaseConfigured } from "../../services/supabase";
 
 type AuthMode = "signin" | "signup";
 
@@ -21,7 +21,7 @@ interface AuthModalFormProps {
 
 function AuthModalForm({ onClose }: AuthModalFormProps) {
   const formId = useId();
-  const { isConfigured } = useAuth();
+  const isConfigured = isSupabaseConfigured;
   const [mode, setMode] = useState<AuthMode>("signin");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");

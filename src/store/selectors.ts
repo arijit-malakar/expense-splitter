@@ -2,6 +2,7 @@ import { useShallow } from "zustand/shallow";
 import { useLedgerStore } from "./useLedgerStore";
 import { hasOutstandingBalances } from "../utils/calculations";
 import { getActiveFilterCount } from "./slices/uiSlice";
+import { useAuthStore } from "./useAuthStore";
 
 export const useActiveGroup = () =>
   useLedgerStore((state) =>
@@ -70,5 +71,15 @@ export const useActivityFilters = () =>
       filters: state.activityFilters,
       toggle: state.toggleActivityFilters,
       setFilters: state.setActivityFilters,
+    })),
+  );
+
+export const useAuthState = () =>
+  useAuthStore(
+    useShallow((state) => ({
+      user: state.user,
+      isLoading: state.isLoading,
+      isConfigured: state.isConfigured,
+      signOut: state.signOut,
     })),
   );
