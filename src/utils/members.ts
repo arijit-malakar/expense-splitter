@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import type { Group, Member } from "../types";
-import { AVATAR_PALETTE, getAvatarColor } from "./avatar";
 import type { DropdownOption } from "../ui/Dropdown";
+import { AVATAR_PALETTE, getAvatarColor } from "./avatar";
+import { createId } from "./helpers";
 
 export const MIN_GROUP_MEMBERS = 2;
 export const GUEST_USER_ID = "m-alex";
-
-const createRawMemberId = () =>
-  `m-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
 
 const pickUncollidingId = (
   baseId: string,
@@ -29,7 +27,7 @@ export const createUniqueMemberId = (
   rosterUsedColors: ReadonlySet<string>,
   preferredExcludedColors: ReadonlySet<string>,
 ): string => {
-  const baseId = createRawMemberId();
+  const baseId = createId("m");
   return (
     pickUncollidingId(baseId, preferredExcludedColors) ??
     pickUncollidingId(baseId, rosterUsedColors) ??

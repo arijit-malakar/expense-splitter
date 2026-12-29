@@ -29,3 +29,6 @@ export const parseDecimalDraft = (draft: string): number => {
 
 export const parseCurrencyCents = (draft: string): number =>
   toCents(parseDecimalDraft(draft));
+
+export const createId = (prefix: string): string =>
+  `${prefix}-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
