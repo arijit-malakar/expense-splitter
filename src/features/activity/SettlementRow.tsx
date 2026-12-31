@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Settlement } from "../../types";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import { useDeleteSettlement } from "../balances/useDeleteSettlement";
 import { Button } from "../../ui/Button";
 import { Badge } from "../../ui/Badge";
 import { formatCurrency, formatDate } from "../../utils/formatters";
@@ -19,8 +20,8 @@ export function SettlementRow({
 }: SettlementRowProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const openConfirm = useLedgerStore((state) => state.openConfirm);
-  const deleteSettlement = useLedgerStore((state) => state.deleteSettlement);
   const openModal = useLedgerStore((state) => state.openModal);
+  const deleteSettlement = useDeleteSettlement();
 
   const payerName = membersMap[settlement.payerId];
   const receiverName = membersMap[settlement.receiverId];
@@ -139,7 +140,11 @@ export function SettlementRow({
                   note: "Member balances will recalculate immediately.",
                   confirmLabel: "Delete",
                   variant: "danger",
-                  onConfirm: () => deleteSettlement(groupId, settlement.id),
+                  onConfirm: () =>
+                    deleteSettlement.mutateAsync({
+                      groupId,
+                      settlementId: settlement.id,
+                    }),
                 })
               }
             >

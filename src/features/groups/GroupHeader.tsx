@@ -1,4 +1,5 @@
-import { useActiveGroupMeta, useModalActions } from "../../store/selectors";
+import { useModalActions } from "../../store/selectors";
+import { useActiveGroupMeta } from "./useGroups";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { formatCountLabel, formatCurrency } from "../../utils/formatters";

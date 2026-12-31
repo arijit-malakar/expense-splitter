@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { DebtTransaction, Group, Settlement } from "../../types";
-import { useActiveGroup } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import { useActiveGroup } from "../groups/useGroups";
+import { useUpsertSettlement } from "./useUpsertSettlement";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -10,6 +11,7 @@ import { Input } from "../../ui/Input";
 import { getGroupNetBalances, simplifyDebts } from "../../utils/calculations";
 import {
   buildMemberOptions,
+  getCurrentUserId,
   getReferencedFormerMembers,
 } from "../../utils/members";
 import { STATUS_TONES, type StatusTone } from "../../utils/statusStyles";
@@ -22,6 +24,7 @@ import {
 import {
   cx,
   fromCents,
+  getErrorMessage,
   parseCurrencyCents,
   sanitizeDecimalInput,
   toCents,
@@ -510,11 +513,11 @@ function SettleUpForm({
 
 export function SettleUpModal() {
   const activeGroup = useActiveGroup();
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
   const activeModal = useLedgerStore((state) => state.activeModal);
   const closeModal = useLedgerStore((state) => state.closeModal);
-  const addSettlement = useLedgerStore((state) => state.addSettlement);
-  const updateSettlement = useLedgerStore((state) => state.updateSettlement);
+  const { mutateAsync: saveSettlement, isPending: isSaving } =
+    useUpsertSettlement();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const formId = useId();
   const isOpen = activeModal?.type === "settle-up";
@@ -526,15 +529,26 @@ export function SettleUpModal() {
       ? activeGroup.settlements.find((s) => s.id === settlementId)
       : undefined;
 
-  const handleSave = (payload: Omit<Settlement, "id">) => {
-    if (!activeGroup) return;
-
-    if (editingSettlement) {
-      updateSettlement(activeGroup.id, editingSettlement.id, payload);
-    } else {
-      addSettlement(activeGroup.id, payload);
-    }
+  const handleClose = () => {
+    if (isSaving) return;
+    setSubmitError(null);
     closeModal();
+  };
+
+  const handleSave = async (payload: Omit<Settlement, "id">) => {
+    if (!activeGroup || isSaving) return;
+    setSubmitError(null);
+
+    try {
+      await saveSettlement({
+        groupId: activeGroup.id,
+        settlementId: editingSettlement?.id,
+        settlement: payload,
+      });
+      handleClose();
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Could not save settlement."));
+    }
   };
 
   const formKey = editingSettlement
@@ -546,27 +560,40 @@ export function SettleUpModal() {
   return (
     <Dialog
       isOpen={Boolean(isOpen && activeGroup)}
-      onClose={closeModal}
+      onClose={handleClose}
       title={editingSettlement ? "Edit settlement" : "Settle up"}
       description={activeGroup?.name}
       size="md"
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={closeModal}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isSaving}
+            onClick={handleClose}
+          >
             Cancel
           </Button>
-          <Button type="submit" form={formId} size="sm">
+          <Button type="submit" form={formId} size="sm" isLoading={isSaving}>
             {editingSettlement ? "Save changes" : "Record payment"}
           </Button>
         </>
       }
     >
+      {submitError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {submitError}
+        </p>
+      )}
       {activeGroup && (
         <SettleUpForm
           key={formKey}
           formId={formId}
           group={activeGroup}
-          currentUserId={currentUserId}
+          currentUserId={getCurrentUserId(activeGroup)}
           initialSettlement={editingSettlement}
           prefill={prefill}
           onSave={handleSave}

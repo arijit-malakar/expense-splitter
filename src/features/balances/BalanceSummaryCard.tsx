@@ -1,9 +1,8 @@
-import { useLedgerStore } from "../../store/useLedgerStore";
 import {
-  useActiveGroup,
   useActivityFilterToggle,
   useModalActions,
 } from "../../store/selectors";
+import { useActiveGroup } from "../groups/useGroups";
 import { Button } from "../../ui/Button";
 import {
   getUserBalanceSummary,
@@ -19,6 +18,7 @@ import {
   getBalanceTone,
   type BalanceTone,
 } from "../../utils/formatters";
+import { getCurrentUserId } from "../../utils/members";
 import { ACTIVITY_FILTERS_PANEL_ID } from "../../store/slices/uiSlice";
 
 const TONE_CONFIG: Record<
@@ -52,7 +52,6 @@ const TONE_CONFIG: Record<
 
 export function BalanceSummaryCard() {
   const activeGroup = useActiveGroup();
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
   const { openModal } = useModalActions();
   const {
     isOpen: isFiltersOpen,
@@ -67,7 +66,7 @@ export function BalanceSummaryCard() {
   const canSettle = hasOutstandingBalances(activeGroup);
   const { netBalance, totalPaid, totalShare } = getUserBalanceSummary(
     activeGroup,
-    currentUserId,
+    getCurrentUserId(activeGroup),
   );
   const config = TONE_CONFIG[getBalanceTone(netBalance)];
 

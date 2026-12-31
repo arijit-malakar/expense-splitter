@@ -1,22 +1,23 @@
 import { useLedgerStore } from "../../store/useLedgerStore";
-import { useActiveGroup, useModalActions } from "../../store/selectors";
+import { useModalActions } from "../../store/selectors";
+import { useActiveGroup } from "./useGroups";
 import { Button } from "../../ui/Button";
 import { Logo } from "../../ui/Logo";
 import { getMemberNetBalance } from "../../utils/calculations";
 import { getBalanceBadgeClass } from "../../utils/balanceStyles";
 import { formatSignedBalance } from "../../utils/formatters";
 import { cx } from "../../utils/helpers";
+import { getCurrentUserId } from "../../utils/members";
 
 export function MobileTopBar() {
   const activeGroup = useActiveGroup();
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
   const { openModal } = useModalActions();
   const isSwitcherOpen = useLedgerStore(
     (state) => state.activeModal?.type === "group-switcher",
   );
 
   const userBalance = activeGroup
-    ? getMemberNetBalance(activeGroup, currentUserId)
+    ? getMemberNetBalance(activeGroup, getCurrentUserId(activeGroup))
     : 0;
 
   return (

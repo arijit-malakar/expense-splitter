@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useLedgerStore } from "../../store/useLedgerStore";
-import { useActiveGroup, useActivityFilters } from "../../store/selectors";
+import { useActivityFilters } from "../../store/selectors";
+import { useActiveGroup } from "../groups/useGroups";
 import { ActivityFiltersPanel } from "./ActivityFiltersPanel";
 import { Button } from "../../ui/Button";
 import { CountPill } from "../../ui/CountPill";
@@ -12,11 +12,10 @@ import {
   getActiveFilterCount,
 } from "../../store/slices/uiSlice";
 import { applyDatePreset, filterActivityTimeline } from "./activityFilters";
-import { getGroupMemberLookup } from "../../utils/members";
+import { getCurrentUserId, getGroupMemberLookup } from "../../utils/members";
 
 export function ActivityFeed() {
   const activeGroup = useActiveGroup();
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
   const { isOpen, filters, toggle, setFilters } = useActivityFilters();
 
   const [searchResetKey, setSearchResetKey] = useState(0);
@@ -95,7 +94,7 @@ export function ActivityFeed() {
           panelId={ACTIVITY_FILTERS_PANEL_ID}
           isOpen={isOpen}
           group={activeGroup}
-          currentUserId={currentUserId}
+          currentUserId={getCurrentUserId(activeGroup)}
           filters={filters}
           activeFilterCount={activeFilterCount}
           onSearchChange={(search) =>

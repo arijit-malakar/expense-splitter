@@ -1,16 +1,18 @@
-import { useActiveGroup, useModalActions } from "../../store/selectors";
-import { useLedgerStore } from "../../store/useLedgerStore";
+import { useModalActions } from "../../store/selectors";
+import { useActiveGroup } from "../groups/useGroups";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { simplifyDebts } from "../../utils/calculations";
 import { formatCurrency } from "../../utils/formatters";
+import { getCurrentUserId } from "../../utils/members";
 
 export function SuggestedSettlements() {
   const activeGroup = useActiveGroup();
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
   const { openModal } = useModalActions();
 
   if (!activeGroup) return null;
+
+  const currentUserId = getCurrentUserId(activeGroup);
 
   const transactions = simplifyDebts(activeGroup);
 

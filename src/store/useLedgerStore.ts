@@ -1,24 +1,25 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { RootStore } from "./types";
-import { createGroupSlice } from "./slices/groupSlice";
-import { createTransactionSlice } from "./slices/transactionSlice";
-import { createUISlice } from "./slices/uiSlice";
+import { createUISlice, INITIAL_ACTIVITY_FILTER_UI } from "./slices/uiSlice";
 
 export const useLedgerStore = create<RootStore>()(
   persist(
-    (...a) => ({
-      ...createGroupSlice(...a),
-      ...createTransactionSlice(...a),
-      ...createUISlice(...a),
+    (set, get, api) => ({
+      activeGroupId: null,
+      setActiveGroupId: (id) =>
+        set((state) =>
+          id === state.activeGroupId
+            ? state
+            : { activeGroupId: id, ...INITIAL_ACTIVITY_FILTER_UI },
+        ),
+      ...createUISlice(set, get, api),
     }),
     {
-      name: "expense-ledger-storage",
+      name: "expense-splitter-ui",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
-        groups: state.groups,
         activeGroupId: state.activeGroupId,
-        currentUserId: state.currentUserId,
       }),
     },
   ),

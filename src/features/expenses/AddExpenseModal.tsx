@@ -2,7 +2,8 @@ import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { Expense, ExpenseCategory, Group, SplitType } from "../../types";
 import type { ReceiptDraft } from "../../utils/receiptScanner";
 import { useLedgerStore } from "../../store/useLedgerStore";
-import { useActiveGroup } from "../../store/selectors";
+import { useActiveGroup } from "../groups/useGroups";
+import { useUpsertExpense } from "./useUpsertExpense";
 import { Dropdown } from "../../ui/Dropdown";
 import { Avatar } from "../../ui/Avatar";
 import { Input } from "../../ui/Input";
@@ -18,6 +19,7 @@ import {
 import { calculateSplits } from "../../utils/calculations";
 import {
   buildMemberOptions,
+  getCurrentUserId,
   getReferencedFormerMembers,
 } from "../../utils/members";
 import {
@@ -31,6 +33,7 @@ import {
   cx,
   fromBasisPoints,
   fromCents,
+  getErrorMessage,
   parseCurrencyCents,
   parseDecimalDraft,
   sanitizeDecimalInput,
@@ -529,11 +532,10 @@ function ExpenseForm({
 
 export function AddExpenseModal() {
   const activeGroup = useActiveGroup();
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
   const activeModal = useLedgerStore((state) => state.activeModal);
   const closeModal = useLedgerStore((state) => state.closeModal);
-  const addExpense = useLedgerStore((state) => state.addExpense);
-  const updateExpense = useLedgerStore((state) => state.updateExpense);
+  const { mutateAsync: saveExpense, isPending: isSaving } = useUpsertExpense();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const formId = useId();
   const isOpen = activeModal?.type === "add-expense";
@@ -544,41 +546,65 @@ export function AddExpenseModal() {
       ? activeGroup.expenses.find((e) => e.id === expenseId)
       : undefined;
 
-  const handleSave = (payload: Omit<Expense, "id">) => {
-    if (!activeGroup) return;
-
-    if (editingExpense) {
-      updateExpense(activeGroup.id, editingExpense.id, payload);
-    } else {
-      addExpense(activeGroup.id, payload);
-    }
+  const handleClose = () => {
+    if (isSaving) return;
+    setSubmitError(null);
     closeModal();
+  };
+
+  const handleSave = async (payload: Omit<Expense, "id">) => {
+    if (!activeGroup || isSaving) return;
+    setSubmitError(null);
+
+    try {
+      await saveExpense({
+        groupId: activeGroup.id,
+        expenseId: editingExpense?.id,
+        expense: payload,
+      });
+      handleClose();
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Could not save expense."));
+    }
   };
 
   return (
     <Dialog
       isOpen={Boolean(isOpen && activeGroup)}
-      onClose={closeModal}
+      onClose={handleClose}
       title={editingExpense ? "Edit expense" : "Add expense"}
       description={activeGroup?.name}
       size="md"
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={closeModal}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isSaving}
+            onClick={handleClose}
+          >
             Cancel
           </Button>
-          <Button type="submit" form={formId} size="sm">
+          <Button type="submit" form={formId} size="sm" isLoading={isSaving}>
             {editingExpense ? "Save changes" : "Add expense"}
           </Button>
         </>
       }
     >
+      {submitError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {submitError}
+        </p>
+      )}
       {activeGroup && (
         <ExpenseForm
           key={editingExpense?.id ?? "new"}
           formId={formId}
           group={activeGroup}
-          currentUserId={currentUserId}
+          currentUserId={getCurrentUserId(activeGroup)}
           initialExpense={editingExpense}
           onSave={handleSave}
         />

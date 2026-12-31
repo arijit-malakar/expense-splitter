@@ -1,43 +1,7 @@
 import { useShallow } from "zustand/shallow";
 import { useLedgerStore } from "./useLedgerStore";
-import { hasOutstandingBalances } from "../utils/calculations";
 import { getActiveFilterCount } from "./slices/uiSlice";
 import { useAuthStore } from "./useAuthStore";
-
-export const useActiveGroup = () =>
-  useLedgerStore((state) =>
-    state.groups.find((g) => g.id === state.activeGroupId),
-  );
-
-export const useActiveGroupMeta = () =>
-  useLedgerStore(
-    useShallow((state) => {
-      const group = state.groups.find((g) => g.id === state.activeGroupId);
-      if (!group) return null;
-
-      const totalSpent = group.expenses.reduce((sum, e) => sum + e.amount, 0);
-
-      return {
-        id: group.id,
-        name: group.name,
-        description: group.description,
-        totalSpent,
-        expenseCount: group.expenses.length,
-        members: group.members,
-        canSettle: hasOutstandingBalances(group),
-      };
-    }),
-  );
-
-export const useGroupNav = () =>
-  useLedgerStore(
-    useShallow((state) => ({
-      groups: state.groups,
-      activeGroupId: state.activeGroupId,
-      currentUserId: state.currentUserId,
-      setActiveGroupId: state.setActiveGroupId,
-    })),
-  );
 
 export const useThemeState = () =>
   useLedgerStore(

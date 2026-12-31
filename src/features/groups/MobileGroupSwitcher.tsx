@@ -1,20 +1,17 @@
 import { useEffect } from "react";
-import {
-  useGroupNav,
-  useModalActions,
-  useThemeState,
-} from "../../store/selectors";
+import { useModalActions, useThemeState } from "../../store/selectors";
 import { useLedgerStore } from "../../store/useLedgerStore";
-import { GroupListItem } from "./GroupListItem";
+import { useGroupNav } from "./useGroups";
 import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
 import { ThemeSwitcher } from "../../ui/ThemeSwitcher";
-import { getMemberNetBalance } from "../../utils/calculations";
 import { AccountCard } from "../auth/AccountCard";
+import { GroupListItem } from "./GroupListItem";
+import { getMemberNetBalance } from "../../utils/calculations";
+import { getCurrentUserId } from "../../utils/members";
 
 export function MobileGroupSwitcher() {
-  const { groups, activeGroupId, setActiveGroupId, currentUserId } =
-    useGroupNav();
+  const { groups, activeGroupId, setActiveGroupId } = useGroupNav();
   const { theme, setTheme } = useThemeState();
   const { openModal, closeModal } = useModalActions();
   const isOpen = useLedgerStore(
@@ -89,7 +86,7 @@ export function MobileGroupSwitcher() {
               id={group.id}
               name={group.name}
               isActive={group.id === activeGroupId}
-              userBalance={getMemberNetBalance(group, currentUserId)}
+              userBalance={getMemberNetBalance(group, getCurrentUserId(group))}
               onSelect={(id) => {
                 setActiveGroupId(id);
                 closeModal();

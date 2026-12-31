@@ -33,12 +33,16 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     });
 
     if (didUserChange) {
-      useLedgerStore.setState(INITIAL_ACTIVITY_FILTER_UI);
+      useLedgerStore.setState({
+        activeGroupId: null,
+        ...INITIAL_ACTIVITY_FILTER_UI,
+      });
     }
 
     if (prevUserId && didUserChange) {
       queryClient.removeQueries({ queryKey: ["profile", prevUserId] });
       queryClient.removeQueries({ queryKey: ["groups", prevUserId] });
+      queryClient.removeQueries({ queryKey: ["group-invites"] });
     }
   },
 

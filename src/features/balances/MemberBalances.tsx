@@ -1,4 +1,4 @@
-import { useActiveGroup } from "../../store/selectors";
+import { useActiveGroup } from "../groups/useGroups";
 import { Avatar } from "../../ui/Avatar";
 import { getGroupNetBalances } from "../../utils/calculations";
 import { getBalanceTextClass } from "../../utils/balanceStyles";

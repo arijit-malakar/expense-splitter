@@ -7,20 +7,24 @@ import {
 } from "react";
 import type { Group, Member } from "../../types";
 import { useLedgerStore } from "../../store/useLedgerStore";
-import { useModalActions } from "../../store/selectors";
+import { useAuthState, useModalActions } from "../../store/selectors";
+import { useProfileQuery } from "../auth/useProfileQuery";
+import { useGroupsQuery } from "./useGroups";
+import { useCreateGroup } from "./useCreateGroup";
 import { Input } from "../../ui/Input";
 import { Dialog } from "../../ui/Dialog";
 import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Avatar";
 import { QuickAddMemberChip } from "./QuickAddMemberChip";
 import {
+  GUEST_USER_ID,
   MIN_GROUP_MEMBERS,
   createUniqueMemberId,
   getQuickAddContacts,
   resolveCurrentUserName,
 } from "../../utils/members";
 import { getAvatarColor } from "../../utils/avatar";
-import { cx } from "../../utils/helpers";
+import { cx, getErrorMessage } from "../../utils/helpers";
 
 interface FormErrors {
   name?: string;
@@ -37,6 +41,7 @@ interface NewGroupFormProps {
   formId: string;
   groups: Group[];
   currentUserId: string;
+  currentUserName: string;
   onSave: (payload: {
     name: string;
     description?: string;
@@ -92,6 +97,7 @@ function NewGroupForm({
   formId,
   groups,
   currentUserId,
+  currentUserName,
   onSave,
 }: NewGroupFormProps) {
   const descriptionId = useId();
@@ -107,7 +113,7 @@ function NewGroupForm({
 
   const currentUser: Member = {
     id: currentUserId,
-    name: resolveCurrentUserName(groups, currentUserId),
+    name: currentUserName,
   };
 
   const allRosterMembers: Member[] = [currentUser, ...addedMembers];
@@ -340,47 +346,86 @@ function NewGroupForm({
 }
 
 export function NewGroupModal() {
-  const groups = useLedgerStore((state) => state.groups);
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
+  const { data: groups = [] } = useGroupsQuery();
+  const { user } = useAuthState();
+  const { data: profile } = useProfileQuery(user?.id);
   const isOpen = useLedgerStore(
     (state) => state.activeModal?.type === "new-group",
   );
-  const addGroup = useLedgerStore((state) => state.addGroup);
   const { closeModal } = useModalActions();
+  const { mutateAsync: createGroup, isPending: isCreating } = useCreateGroup();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const currentUserId = user?.id ?? GUEST_USER_ID;
+  const currentUserName = user
+    ? (profile?.display_name ?? user.email?.split("@")[0] ?? "You")
+    : resolveCurrentUserName(groups, GUEST_USER_ID);
 
   const formId = useId();
 
-  const handleSave = (payload: {
+  const handleClose = () => {
+    if (isCreating) return;
+    setSubmitError(null);
+    closeModal();
+  };
+
+  const handleSave = async (payload: {
     name: string;
     description?: string;
     members: Member[];
   }) => {
-    addGroup(payload);
-    closeModal();
+    if (isCreating) return;
+    setSubmitError(null);
+
+    try {
+      await createGroup({
+        name: payload.name,
+        description: payload.description,
+        creatorDisplayName: user ? currentUserName : undefined,
+        otherMembers: payload.members.filter((m) => m.id !== currentUserId),
+      });
+      handleClose();
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Could not create group."));
+    }
   };
 
   return (
     <Dialog
       isOpen={isOpen}
-      onClose={closeModal}
+      onClose={handleClose}
       title="New group"
       description="Create a group to split expenses with others"
       size="md"
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={closeModal}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isCreating}
+            onClick={handleClose}
+          >
             Cancel
           </Button>
-          <Button type="submit" form={formId} size="sm">
+          <Button type="submit" form={formId} size="sm" isLoading={isCreating}>
             Create group
           </Button>
         </>
       }
     >
+      {submitError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {submitError}
+        </p>
+      )}
       <NewGroupForm
         formId={formId}
         groups={groups}
         currentUserId={currentUserId}
+        currentUserName={currentUserName}
         onSave={handleSave}
       />
     </Dialog>

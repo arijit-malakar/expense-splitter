@@ -9,6 +9,9 @@ import {
 } from "react";
 import type { Group, Member, NetBalances } from "../../types";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import { useActiveGroup, useGroupsQuery } from "./useGroups";
+import { useUpdateGroup } from "./useUpdateGroup";
+import { useDeleteGroup } from "./useDeleteGroup";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -17,6 +20,7 @@ import { QuickAddMemberChip } from "./QuickAddMemberChip";
 import { getGroupNetBalances } from "../../utils/calculations";
 import {
   createUniqueMemberId,
+  getCurrentUserId,
   getQuickAddContacts,
   getReferencedMemberIds,
   MIN_GROUP_MEMBERS,
@@ -24,7 +28,7 @@ import {
 import { formatCountLabel, formatSignedBalance } from "../../utils/formatters";
 import { getAvatarColor } from "../../utils/avatar";
 import { getBalanceTextClass } from "../../utils/balanceStyles";
-import { cx, toCents } from "../../utils/helpers";
+import { cx, getErrorMessage, toCents } from "../../utils/helpers";
 
 type SettingsTab = "general" | "members" | "danger";
 
@@ -450,8 +454,8 @@ function GroupSettingsForm({
   onSave,
   onRequestDelete,
 }: GroupSettingsFormProps) {
-  const groups = useLedgerStore((state) => state.groups);
-  const currentUserId = useLedgerStore((state) => state.currentUserId);
+  const { data: groups = [] } = useGroupsQuery();
+  const currentUserId = getCurrentUserId(group);
 
   const baseId = useId();
 
@@ -755,28 +759,40 @@ function GroupSettingsForm({
 }
 
 export function GroupSettingsModal() {
-  const activeGroup = useLedgerStore((state) =>
-    state.activeModal?.type === "settings"
-      ? state.groups.find((g) => g.id === state.activeGroupId)
-      : undefined,
+  const isSettingsOpen = useLedgerStore(
+    (state) => state.activeModal?.type === "settings",
   );
+  const currentActiveGroup = useActiveGroup();
+  const activeGroup = isSettingsOpen ? currentActiveGroup : undefined;
   const closeModal = useLedgerStore((state) => state.closeModal);
-  const updateGroup = useLedgerStore((state) => state.updateGroup);
-  const deleteGroup = useLedgerStore((state) => state.deleteGroup);
   const openConfirm = useLedgerStore((state) => state.openConfirm);
+  const { mutateAsync: updateGroup, isPending: isUpdating } = useUpdateGroup();
+  const { mutateAsync: deleteGroup } = useDeleteGroup();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [isDirty, setIsDirty] = useState(false);
   const formId = useId();
 
   const handleClose = () => {
+    if (isUpdating) return;
     setIsDirty(false);
+    setSubmitError(null);
     closeModal();
   };
 
-  const handleSave = (payload: GroupSettingsPayload) => {
-    if (!activeGroup) return;
-    updateGroup(activeGroup.id, payload);
-    handleClose();
+  const handleSave = async (payload: GroupSettingsPayload) => {
+    if (!activeGroup || isUpdating) return;
+    setSubmitError(null);
+
+    try {
+      await updateGroup({
+        previousGroup: activeGroup,
+        ...payload,
+      });
+      handleClose();
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Could not save changes."));
+    }
   };
 
   const handleRequestDelete = (hasUnsettledBalances: boolean) => {
@@ -807,8 +823,8 @@ export function GroupSettingsModal() {
       note: `${unsettledNote} This action cannot be undone.`,
       confirmLabel: "Delete group",
       variant: "danger",
-      onConfirm: () => {
-        deleteGroup(activeGroup.id);
+      onConfirm: async () => {
+        await deleteGroup(activeGroup.id);
         handleClose();
       },
     });
@@ -823,7 +839,12 @@ export function GroupSettingsModal() {
       size="md"
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={handleClose}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isUpdating}
+            onClick={handleClose}
+          >
             Cancel
           </Button>
           <Button
@@ -831,12 +852,21 @@ export function GroupSettingsModal() {
             form={formId}
             size="sm"
             disabled={!(Boolean(activeGroup) && isDirty)}
+            isLoading={isUpdating}
           >
             Save changes
           </Button>
         </>
       }
     >
+      {submitError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {submitError}
+        </p>
+      )}
       {activeGroup && (
         <GroupSettingsForm
           key={activeGroup.id}

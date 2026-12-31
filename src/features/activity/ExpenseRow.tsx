@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Expense } from "../../types";
 import { useLedgerStore } from "../../store/useLedgerStore";
+import { useDeleteExpense } from "../expenses/useDeleteExpense";
 import { Avatar } from "../../ui/Avatar";
 import { CountPill } from "../../ui/CountPill";
 import { Button } from "../../ui/Button";
@@ -23,7 +24,7 @@ export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const openConfirm = useLedgerStore((state) => state.openConfirm);
   const openModal = useLedgerStore((state) => state.openModal);
-  const deleteExpense = useLedgerStore((state) => state.deleteExpense);
+  const deleteExpense = useDeleteExpense();
 
   const payerName = membersMap[expense.paidBy];
   const detailsId = `exp-${expense.id}-details`;
@@ -174,7 +175,11 @@ export function ExpenseRow({ expense, groupId, membersMap }: ExpenseRowProps) {
                   note: "Member balances will recalculate immediately.",
                   confirmLabel: "Delete",
                   variant: "danger",
-                  onConfirm: () => deleteExpense(groupId, expense.id),
+                  onConfirm: () =>
+                    deleteExpense.mutateAsync({
+                      groupId,
+                      expenseId: expense.id,
+                    }),
                 })
               }
             >

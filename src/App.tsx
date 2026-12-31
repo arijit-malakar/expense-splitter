@@ -15,9 +15,13 @@ import { AcceptInviteModal } from "./features/groups/AcceptInviteModal";
 import { AuthModal } from "./features/auth/AuthModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { Button } from "./ui/Button";
+import { useGroupsSync } from "./features/groups/useGroupsSync";
+import { useGroupsQuery } from "./features/groups/useGroups";
 
 export default function App() {
-  const hasGroups = useLedgerStore((state) => state.groups.length > 0);
+  useGroupsSync();
+  const { data: groups = [], isPending, isError, refetch } = useGroupsQuery();
+  const hasGroups = groups.length > 0;
   const confirmDialog = useLedgerStore((state) => state.confirmDialog);
   const closeConfirm = useLedgerStore((state) => state.closeConfirm);
   const { openModal } = useModalActions();
@@ -25,7 +29,29 @@ export default function App() {
   return (
     <>
       <AppShell mobileTopBar={<MobileTopBar />} sidebar={<SidebarNav />}>
-        {hasGroups ? (
+        {isPending ? (
+          <div className="flex flex-1 items-center justify-center py-12">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Loading groups…
+            </p>
+          </div>
+        ) : isError ? (
+          <div className="flex flex-1 items-center justify-center py-12">
+            <div className="max-w-sm w-full rounded-2xl border border-rose-500/30 bg-rose-50/70 p-6 text-center space-y-4 dark:bg-rose-500/10">
+              <div className="space-y-1">
+                <h1 className="text-lg font-semibold text-rose-700 dark:text-rose-300">
+                  Could not load groups
+                </h1>
+                <p className="text-sm text-rose-700/80 dark:text-rose-300/80">
+                  Something went wrong while loading your data.
+                </p>
+              </div>
+              <Button variant="secondary" size="md" onClick={() => refetch()}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        ) : hasGroups ? (
           <>
             <GroupHeader />
             <div className="grid grid-cols-1 lg:grid-cols-12 items-start gap-6 md:gap-4">

@@ -1,17 +1,14 @@
-import {
-  useGroupNav,
-  useModalActions,
-  useThemeState,
-} from "../../store/selectors";
+import { useModalActions, useThemeState } from "../../store/selectors";
+import { useGroupNav } from "./useGroups";
 import { Logo } from "../../ui/Logo";
 import { ThemeSwitcher } from "../../ui/ThemeSwitcher";
-import { getMemberNetBalance } from "../../utils/calculations";
 import { AccountCard } from "../auth/AccountCard";
 import { GroupListItem } from "./GroupListItem";
+import { getMemberNetBalance } from "../../utils/calculations";
+import { getCurrentUserId } from "../../utils/members";
 
 export function SidebarNav() {
-  const { groups, activeGroupId, setActiveGroupId, currentUserId } =
-    useGroupNav();
+  const { groups, activeGroupId, setActiveGroupId } = useGroupNav();
   const { theme, setTheme } = useThemeState();
   const { openModal } = useModalActions();
 
@@ -46,7 +43,10 @@ export function SidebarNav() {
                   id={group.id}
                   name={group.name}
                   isActive={group.id === activeGroupId}
-                  userBalance={getMemberNetBalance(group, currentUserId)}
+                  userBalance={getMemberNetBalance(
+                    group,
+                    getCurrentUserId(group),
+                  )}
                   onSelect={setActiveGroupId}
                 />
               ))}
