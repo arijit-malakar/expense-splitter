@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -9,9 +10,14 @@ import {
 } from "react";
 import type { Group, Member, NetBalances } from "../../types";
 import { useLedgerStore } from "../../store/useLedgerStore";
-import { useActiveGroup, useGroupsQuery } from "./useGroups";
+import { useActiveGroup, useGroupsQuery, useGroupsScope } from "./useGroups";
 import { useUpdateGroup } from "./useUpdateGroup";
 import { useDeleteGroup } from "./useDeleteGroup";
+import {
+  useCreateGroupInvite,
+  usePendingGroupInvites,
+  useRevokeGroupInvite,
+} from "./useGroupInvites";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -25,10 +31,15 @@ import {
   getReferencedMemberIds,
   MIN_GROUP_MEMBERS,
 } from "../../utils/members";
-import { formatCountLabel, formatSignedBalance } from "../../utils/formatters";
+import {
+  formatCountLabel,
+  formatDate,
+  formatSignedBalance,
+} from "../../utils/formatters";
 import { getAvatarColor } from "../../utils/avatar";
 import { getBalanceTextClass } from "../../utils/balanceStyles";
 import { cx, getErrorMessage, toCents } from "../../utils/helpers";
+import { buildInviteUrl, getInviteErrorMessage } from "../../services/invites";
 
 type SettingsTab = "general" | "members" | "danger";
 
@@ -88,10 +99,34 @@ interface RosterMemberRowProps {
   isExisting: boolean;
   balance: number;
   belowMinMembers: boolean;
+  canInvite: boolean;
+  isInviting: boolean;
+  isInviteCopied: boolean;
+  isInviteDisabled: boolean;
+  onInvite: (memberId: string) => void;
   onRemove: (memberId: string) => void;
 }
 
+interface GroupInvitesSectionProps {
+  group: Group;
+  isActive: boolean;
+  invitingKey: string | null;
+  copiedKey: string | null;
+  error: string | null;
+  onError: (message: string | null) => void;
+  onCreateOpenInvite: () => void;
+  onCopyUrl: (key: string, url: string) => void;
+}
+
 interface MembersTabProps extends TabPanelBaseProps {
+  group: Group;
+  isRemote: boolean;
+  invitingKey: string | null;
+  copiedKey: string | null;
+  inviteError: string | null;
+  onInviteError: (message: string | null) => void;
+  onCreateInvite: (memberId?: string) => void;
+  onCopyInviteUrl: (key: string, url: string) => void;
   currentUserId: string;
   draftMembers: readonly Member[];
   existingMemberIds: ReadonlySet<string>;
@@ -115,6 +150,8 @@ interface DangerZoneTabProps extends TabPanelBaseProps {
   hasUnsettledBalances: boolean;
   onRequestDelete: () => void;
 }
+
+const INVITE_COPIED_FEEDBACK_MS = 2000;
 
 const TAB_TONES = {
   default: {
@@ -230,6 +267,11 @@ function RosterMemberRow({
   isExisting,
   balance,
   belowMinMembers,
+  canInvite,
+  isInviting,
+  isInviteCopied,
+  isInviteDisabled,
+  onInvite,
   onRemove,
 }: RosterMemberRowProps) {
   const balanceCents = toCents(balance);
@@ -285,18 +327,163 @@ function RosterMemberRow({
           Locked
         </span>
       ) : (
-        <Button
-          variant="danger-subtle"
-          size="xs"
-          disabled={!canRemove}
-          onClick={() => onRemove(member.id)}
-          aria-label={`Remove ${member.name}`}
-          className="shrink-0"
-        >
-          Remove
-        </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {canInvite && (
+            <Button
+              variant="secondary"
+              size="xs"
+              isLoading={isInviting}
+              disabled={isInviteDisabled}
+              onClick={() => onInvite(member.id)}
+              aria-label={`Invite ${member.name}`}
+            >
+              {isInviteCopied ? "Copied" : "Invite"}
+            </Button>
+          )}
+          <Button
+            variant="danger-subtle"
+            size="xs"
+            disabled={!canRemove}
+            onClick={() => onRemove(member.id)}
+            aria-label={`Remove ${member.name}`}
+            className="shrink-0"
+          >
+            Remove
+          </Button>
+        </div>
       )}
     </li>
+  );
+}
+
+function GroupInvitesSection({
+  group,
+  isActive,
+  invitingKey,
+  copiedKey,
+  error,
+  onError,
+  onCreateOpenInvite,
+  onCopyUrl,
+}: GroupInvitesSectionProps) {
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const { mutateAsync: revokeInvite } = useRevokeGroupInvite(group.id);
+
+  const {
+    data: invites = [],
+    isPending,
+    isError,
+  } = usePendingGroupInvites(group.id, isActive);
+
+  const handleRevoke = async (inviteId: string) => {
+    if (revokingId) return;
+    onError(null);
+    setRevokingId(inviteId);
+
+    try {
+      await revokeInvite(inviteId);
+    } catch (err) {
+      onError(getInviteErrorMessage(err));
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            Invite links
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Share a single-use link to add someone to this group.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="xs"
+          isLoading={invitingKey === "open"}
+          disabled={invitingKey !== null}
+          onClick={onCreateOpenInvite}
+          className="shrink-0"
+        >
+          {copiedKey === "open" ? "Copied" : "Copy invite link"}
+        </Button>
+      </div>
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {error}
+        </p>
+      )}
+
+      {isPending ? (
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          Loading pending invites…
+        </p>
+      ) : isError ? (
+        <p className="text-[11px] text-rose-600 dark:text-rose-400">
+          Could not load pending invites.
+        </p>
+      ) : (
+        invites.length > 0 && (
+          <ul
+            aria-label="Pending invites"
+            className="max-h-40 overflow-y-auto divide-y divide-slate-200/80 rounded-xl border border-slate-200 bg-white/80 dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-950/40"
+          >
+            {invites.map((invite) => {
+              const targetName = invite.member_id
+                ? (group.members.find((m) => m.id === invite.member_id)?.name ??
+                  "Existing member")
+                : "Anyone with link";
+
+              return (
+                <li
+                  key={invite.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">
+                      {targetName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Expires {formatDate(invite.expires_at)}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      aria-label={`Copy invite link for ${targetName}`}
+                      onClick={() =>
+                        onCopyUrl(invite.id, buildInviteUrl(invite.token))
+                      }
+                    >
+                      {copiedKey === invite.id ? "Copied" : "Copy"}
+                    </Button>
+                    <Button
+                      variant="danger-subtle"
+                      size="xs"
+                      aria-label={`Revoke invite for ${targetName}`}
+                      isLoading={revokingId === invite.id}
+                      disabled={revokingId !== null}
+                      onClick={() => void handleRevoke(invite.id)}
+                    >
+                      Revoke
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      )}
+    </div>
   );
 }
 
@@ -304,6 +491,14 @@ function MembersTab({
   panelId,
   tabId,
   isActive,
+  group,
+  isRemote,
+  invitingKey,
+  copiedKey,
+  inviteError,
+  onInviteError,
+  onCreateInvite,
+  onCopyInviteUrl,
   currentUserId,
   draftMembers,
   existingMemberIds,
@@ -396,12 +591,35 @@ function MembersTab({
                 isExisting={isExisting}
                 balance={isExisting ? (netBalances[member.id] ?? 0) : 0}
                 belowMinMembers={belowMinMembers}
+                canInvite={
+                  isRemote &&
+                  isExisting &&
+                  member.id !== currentUserId &&
+                  !member.userId
+                }
+                isInviting={invitingKey === member.id}
+                isInviteCopied={copiedKey === member.id}
+                isInviteDisabled={invitingKey !== null}
+                onInvite={(memberId) => onCreateInvite(memberId)}
                 onRemove={onRemoveMember}
               />
             );
           })}
         </ul>
       </div>
+
+      {isRemote && (
+        <GroupInvitesSection
+          group={group}
+          isActive={isActive}
+          invitingKey={invitingKey}
+          copiedKey={copiedKey}
+          error={inviteError}
+          onError={onInviteError}
+          onCreateOpenInvite={() => onCreateInvite()}
+          onCopyUrl={onCopyInviteUrl}
+        />
+      )}
     </TabPanel>
   );
 }
@@ -455,6 +673,9 @@ function GroupSettingsForm({
   onRequestDelete,
 }: GroupSettingsFormProps) {
   const { data: groups = [] } = useGroupsQuery();
+  const { userId } = useGroupsScope();
+  const isRemote = userId !== null;
+  const { mutateAsync: createInvite } = useCreateGroupInvite(group.id);
   const currentUserId = getCurrentUserId(group);
 
   const baseId = useId();
@@ -468,6 +689,51 @@ function GroupSettingsForm({
   }));
   const { name, description, members: draftMembers, memberDraft } = draft;
   const [errors, setErrors] = useState<FormErrors>({});
+
+  const [invitingKey, setInvitingKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyInviteUrl = async (key: string, url: string) => {
+    setInviteError(null);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedKey(key);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, INVITE_COPIED_FEEDBACK_MS);
+    } catch {
+      setInviteError("Could not copy link. Please copy it manually.");
+    }
+  };
+
+  const handleCreateInvite = async (memberId?: string) => {
+    const key = memberId ?? "open";
+    if (invitingKey !== null) return;
+    setInviteError(null);
+    setInvitingKey(key);
+
+    try {
+      const invite = await createInvite(memberId);
+      await handleCopyInviteUrl(key, invite.url);
+    } catch (err) {
+      setInviteError(getInviteErrorMessage(err));
+    } finally {
+      setInvitingKey(null);
+    }
+  };
 
   const tabListRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -724,6 +990,14 @@ function GroupSettingsForm({
           panelId={`${baseId}-panel-members`}
           tabId={`${baseId}-tab-members`}
           isActive={activeTab === "members"}
+          group={group}
+          isRemote={isRemote}
+          invitingKey={invitingKey}
+          copiedKey={copiedKey}
+          inviteError={inviteError}
+          onInviteError={setInviteError}
+          onCreateInvite={(memberId) => void handleCreateInvite(memberId)}
+          onCopyInviteUrl={(key, url) => void handleCopyInviteUrl(key, url)}
           currentUserId={currentUserId}
           draftMembers={draftMembers}
           existingMemberIds={existingMemberIds}

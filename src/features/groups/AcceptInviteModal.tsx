@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { groupQueryKey } from "./useGroups";
 import {
   acceptGroupInvite,
   getInviteErrorMessage,
@@ -28,6 +30,7 @@ const clearInviteTokenFromUrl = () => {
 };
 
 export function AcceptInviteModal() {
+  const queryClient = useQueryClient();
   const { user, isLoading: isAuthLoading, isConfigured } = useAuthState();
   const { openModal } = useModalActions();
   const isAuthModalOpen = useLedgerStore(
@@ -158,7 +161,9 @@ export function AcceptInviteModal() {
     setIsAccepting(true);
 
     try {
-      await acceptGroupInvite(inviteToken);
+      const joinedGroupId = await acceptGroupInvite(inviteToken);
+      await queryClient.invalidateQueries({ queryKey: groupQueryKey(user.id) });
+      useLedgerStore.getState().setActiveGroupId(joinedGroupId);
       clearInviteTokenFromUrl();
       setJoinedGroupName(preview.groupName);
     } catch (error) {
