@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { supabase } from "../../services/supabase";
 import { useAuthStore } from "../../store/useAuthStore";
 import { groupQueryKey } from "./useGroups";
+import { GROUP_INVITES_QUERY_KEY } from "./useGroupInvites";
 
 const REALTIME_TABLES = [
   "groups",
@@ -21,29 +22,48 @@ export const useGroupsSync = () => {
     const client = supabase;
     if (!client || !userId) return;
 
-    let timerId: number | null = null;
-    const scheduleInvalidate = () => {
-      if (timerId !== null) return;
-      timerId = window.setTimeout(() => {
-        timerId = null;
-        queryClient.invalidateQueries({ queryKey: groupQueryKey(userId) });
-      }, INVALIDATE_DEBOUNCE_MS);
+    const createDebouncedInvalidator = (queryKey: QueryKey) => {
+      let timerId: number | null = null;
+      return {
+        schedule: () => {
+          if (timerId !== null) return;
+          timerId = window.setTimeout(() => {
+            timerId = null;
+            queryClient.invalidateQueries({ queryKey });
+          }, INVALIDATE_DEBOUNCE_MS);
+        },
+        cancel: () => {
+          if (timerId !== null) {
+            window.clearTimeout(timerId);
+            timerId = null;
+          }
+        },
+      };
     };
+
+    const groupInvalidator = createDebouncedInvalidator(groupQueryKey(userId));
+    const invitesInvalidator = createDebouncedInvalidator(
+      GROUP_INVITES_QUERY_KEY,
+    );
 
     const channel = client.channel(`groups-sync:${userId}`);
     for (const table of REALTIME_TABLES) {
       channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table },
-        scheduleInvalidate,
+        groupInvalidator.schedule,
       );
     }
+    channel.on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "group_invites" },
+      invitesInvalidator.schedule,
+    );
     channel.subscribe();
 
     return () => {
-      if (timerId !== null) {
-        window.clearTimeout(timerId);
-      }
+      groupInvalidator.cancel();
+      invitesInvalidator.cancel();
       client.removeChannel(channel);
     };
   }, [userId, queryClient]);

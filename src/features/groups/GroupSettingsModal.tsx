@@ -515,6 +515,9 @@ function MembersTab({
   onRemoveMember,
 }: MembersTabProps) {
   const belowMinMembers = draftMembers.length <= MIN_GROUP_MEMBERS;
+  const linkedMemberIds = new Set(
+    group.members.filter((m) => Boolean(m.userId)).map((m) => m.id),
+  );
 
   return (
     <TabPanel id={panelId} labelledBy={tabId} isActive={isActive}>
@@ -595,7 +598,7 @@ function MembersTab({
                   isRemote &&
                   isExisting &&
                   member.id !== currentUserId &&
-                  !member.userId
+                  !linkedMemberIds.has(member.id)
                 }
                 isInviting={invitingKey === member.id}
                 isInviteCopied={copiedKey === member.id}

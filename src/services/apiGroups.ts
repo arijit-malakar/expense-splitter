@@ -77,6 +77,16 @@ const groupBy = <T>(
   return map;
 };
 
+const putCurrentUserFirst = (members: Member[], userId: string): Member[] => {
+  const currentIndex = members.findIndex((m) => m.userId === userId);
+  if (currentIndex <= 0) return members;
+  return [
+    members[currentIndex],
+    ...members.slice(0, currentIndex),
+    ...members.slice(currentIndex + 1),
+  ];
+};
+
 const assembleGroups = (
   userId: string,
   groupRows: GroupRow[],
@@ -92,9 +102,10 @@ const assembleGroups = (
 
   return groupRows.map((groupRow) => {
     const groupMembers = membersByGroup.get(groupRow.id) ?? [];
-    const activeMembers = groupMembers
-      .filter((m) => m.left_at === null)
-      .map(mapMember);
+    const activeMembers = putCurrentUserFirst(
+      groupMembers.filter((m) => m.left_at === null).map(mapMember),
+      userId,
+    );
     const formerMembers = groupMembers
       .filter((m) => m.left_at !== null)
       .map(mapMember);

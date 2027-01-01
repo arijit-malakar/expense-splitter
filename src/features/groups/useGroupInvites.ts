@@ -5,8 +5,10 @@ import {
   revokeGroupInvite,
 } from "../../services/invites";
 
+export const GROUP_INVITES_QUERY_KEY = ["group-invites"] as const;
+
 export const groupInvitesQueryKey = (groupId: string) =>
-  ["group-invites", groupId] as const;
+  [...GROUP_INVITES_QUERY_KEY, groupId] as const;
 
 export const usePendingGroupInvites = (groupId: string, enabled: boolean) =>
   useQuery({

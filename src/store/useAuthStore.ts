@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "../services/supabase";
 import { signOutAccount } from "../services/auth";
 import { queryClient } from "../services/queryClient";
 import { INITIAL_ACTIVITY_FILTER_UI } from "./slices/uiSlice";
+import { GROUP_INVITES_QUERY_KEY } from "../features/groups/useGroupInvites";
 
 interface AuthStore {
   session: Session | null;
@@ -42,7 +43,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     if (prevUserId && didUserChange) {
       queryClient.removeQueries({ queryKey: ["profile", prevUserId] });
       queryClient.removeQueries({ queryKey: ["groups", prevUserId] });
-      queryClient.removeQueries({ queryKey: ["group-invites"] });
+      queryClient.removeQueries({ queryKey: GROUP_INVITES_QUERY_KEY });
     }
   },
 
